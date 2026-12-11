@@ -14,6 +14,30 @@
 | `VISION_LLM_MAX_OUTPUT_TOKENS` | 最大输出 token | `2000` |
 | `USE_MOCK` | Mock 模式（返回固定样例，用于本地调试/CI） | `false` |
 
+### 未匹配指标归类（独立文本模型）
+
+`POST /api/match-labels` 用独立的 `TEXT_LLM_*` 配置，与上面的视觉配置互不影响；
+缺失或调用失败时不回退 `VISION_LLM_*`，前端降级为手动命名。
+
+| 变量 | 说明 | 默认 |
+|---|---|---|
+| `TEXT_LLM_BASE_URL` | OpenAI 兼容端点，需带 `/v1` | 无 |
+| `TEXT_LLM_API_KEY` | 服务端 Key | 无 |
+| `TEXT_LLM_MODEL` | 必须取该服务 `/v1/models` 返回的准确模型 ID | 无 |
+| `TEXT_LLM_TIMEOUT_SECONDS` | 单次 HTTP 超时（秒），实际取它与剩余预算的较小者 | `30` |
+| `TEXT_LLM_MAX_TOKENS` | 输出预算（空内容/截断时重试一次提到 1536） | `1024` |
+| `TEXT_LLM_DISABLE_THINKING` | `true` 时发送 `chat_template_kwargs.enable_thinking=false` | `false` |
+
+单次请求内部总预算 35 秒；每个 label 只带 top-8 候选、每批最多 5 个 label，
+预算耗尽的项返回 null 建议，不阻塞手动命名与导入。
+
+验证方式（不调用真实模型，CI 可跑）：
+```bash
+.venv/bin/python -m pytest tests -q
+.venv/bin/python scripts/evaluate_label_matcher.py   # 候选 Recall@8
+```
+`scripts/evaluate_label_matcher.py --live` 才会调用真实服务，需单独授权。
+
 ## 快速开始
 
 ### 本地运行（推荐）

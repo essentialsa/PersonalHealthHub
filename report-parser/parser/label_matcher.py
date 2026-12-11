@@ -163,6 +163,26 @@ def _token_score(raw_tokens: Sequence[str], candidate_tokens: Sequence[str]) -> 
     return best
 
 
+def _recall_containment_score(raw_tokens: Sequence[str], candidate_tokens: Sequence[str]) -> float:
+    """召回专用的弱包含信号：让「尿白蛋白」这类后缀包含仍进 top-8。
+
+    首筛禁止后缀包含（糖化[血红蛋白] 是不同指标），但召回阶段漏掉正确候选
+    会让模型无从选择。这里给远低于模糊阈值的分数，只保证入围，不决定匹配。
+    """
+    best = 0.0
+    for raw in raw_tokens:
+        for candidate in candidate_tokens:
+            if len(raw) < 3 or len(candidate) < 3 or raw == candidate:
+                continue
+            if _is_negated_variant(raw, candidate):
+                continue
+            longer, shorter = (raw, candidate) if len(raw) >= len(candidate) else (candidate, raw)
+            if shorter not in longer or _is_negated_containment(longer, shorter):
+                continue
+            best = max(best, 0.5 * len(shorter) / len(longer))
+    return best
+
+
 def rank_candidates(
     label: str,
     context: Optional[Dict[str, Any]],
@@ -179,6 +199,8 @@ def rank_candidates(
     for index, entry in enumerate(catalog):
         candidate_tokens = _tokens(entry.get("label"), entry.get("id"), *(entry.get("aliases") or []))
         score = _token_score(raw_tokens, candidate_tokens)
+        if score <= 0:
+            score = _recall_containment_score(raw_tokens, candidate_tokens)
         if score <= 0:
             continue
         candidate_unit = _normalize_unit(entry.get("unit") or "")

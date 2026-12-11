@@ -166,3 +166,37 @@ def test_match_labels_response_fields_are_typed_nulls():
     assert set(suggestion) == {"label", "catalogId", "catalogLabel", "suggestedCategory"}
     assert suggestion["catalogId"] is None
     assert suggestion["catalogLabel"] is None
+
+
+def test_match_labels_text_config_not_disabled_by_vision_mock(monkeypatch):
+    """USE_MOCK 由视觉配置驱动，不得连带停用独立配置的文本模型。"""
+    import main as main_module
+    from parser import label_matcher
+
+    monkeypatch.setattr(main_module, "USE_MOCK", True)
+    monkeypatch.setenv("TEXT_LLM_BASE_URL", "https://text.example.com/v1")
+    monkeypatch.setenv("TEXT_LLM_API_KEY", "text-key")
+    monkeypatch.setenv("TEXT_LLM_MODEL", "qwen-test")
+    seen = {}
+
+    def fake_match(labels, catalog, *, contexts=None, use_mock=False):
+        seen["use_mock"] = use_mock
+        return label_matcher.LabelMatchResult(
+            matches=[{"label": l, "catalogId": None, "catalogLabel": None, "suggestedCategory": None} for l in labels]
+        )
+
+    monkeypatch.setattr(main_module, "match_labels", fake_match)
+    response = client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": CATALOG})
+    assert response.status_code == 200
+    assert seen["use_mock"] is False
+
+
+def test_match_labels_uses_mock_when_text_config_missing(monkeypatch):
+    import main as main_module
+
+    monkeypatch.setattr(main_module, "USE_MOCK", True)
+    for key in ("TEXT_LLM_BASE_URL", "TEXT_LLM_API_KEY", "TEXT_LLM_MODEL"):
+        monkeypatch.delenv(key, raising=False)
+    response = client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": CATALOG})
+    assert response.status_code == 200
+    assert response.json()["matches"][0]["catalogId"] is None

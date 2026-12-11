@@ -11,7 +11,7 @@ import time
 from threading import Lock
 
 from parser.vision_engine import VisionEngine, VisionEngineError, get_vision_status
-from parser.label_matcher import LabelMatcherError, match_labels
+from parser.label_matcher import LabelMatcherError, get_label_matcher_status, match_labels
 
 app = FastAPI(title="Medical Report Parser", version="2.0.0")
 
@@ -353,7 +353,13 @@ async def match_indicator_labels(request: LabelMatchRequest):
 
     started_at = time.perf_counter()
     try:
-        result = match_labels(labels, catalog, contexts=contexts, use_mock=USE_MOCK)
+        # USE_MOCK 由视觉配置驱动（start_local.sh 无视觉 Key 时置 true），
+        # 不能连带停用独立配置的文本模型：只在 TEXT_LLM_* 缺失时才走 mock。
+        text_status = get_label_matcher_status()
+        text_configured = bool(
+            text_status["api_key_configured"] and text_status["base_url"] and text_status["model"]
+        )
+        result = match_labels(labels, catalog, contexts=contexts, use_mock=USE_MOCK and not text_configured)
         logger.info(
             "match_labels_done labels=%d catalog=%d matches=%d processed=%d degraded=%d elapsed_sec=%.2f",
             len(labels), len(catalog), len(result.matches),

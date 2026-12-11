@@ -528,3 +528,45 @@ def test_provider_error_body_not_logged(monkeypatch, caplog):
         with pytest.raises(lm.LabelMatcherError):
             lm.match_labels(LABELS, CATALOG)
     assert "SECRET-PATIENT-UREA-VALUE" not in caplog.text
+
+# ── 冻结样例召回门槛（CI 可跑，不调用模型） ──
+
+def test_frozen_fixture_recall_at_8_meets_threshold():
+    import pathlib
+    from parser.label_matcher import rank_candidates, TOP_K
+
+    fixture = pathlib.Path(__file__).parent / "fixtures" / "label_match_eval.json"
+    data = json.loads(fixture.read_text(encoding="utf-8"))
+    catalog, cases = data["catalog"], data["cases"]
+    hits = total = 0
+    misses = []
+    for case in cases:
+        gold = case["goldCatalogId"]
+        if gold is None:
+            continue
+        total += 1
+        context = {"unit": case.get("unit"), "reportCategory": case.get("reportCategory")}
+        ids = [e["id"] for e in rank_candidates(case["label"], context, catalog, k=TOP_K)]
+        if gold in ids:
+            hits += 1
+        else:
+            misses.append((case["label"], gold))
+    assert total >= 100
+    assert hits / total >= 0.98, f"Recall@8={hits}/{total} misses={misses[:10]}"
+
+
+def test_same_abbreviation_different_unit_both_in_top8():
+    from parser.label_matcher import rank_candidates
+    catalog = [
+        {"id": "liver::alb", "label": "白蛋白", "unit": "g/L", "category": "肝功能", "aliases": ["ALB"]},
+        {"id": "urine::ualb", "label": "尿白蛋白", "unit": "mg/L", "category": "尿常规", "aliases": ["mALB"]},
+    ]
+    # 契约是「正确候选必须进 top-8」，最终判别交给模型（prompt 带 unit）
+    ids = [e["id"] for e in rank_candidates("白蛋白", {"unit": "mg/L"}, catalog)]
+    assert set(ids) == {"liver::alb", "urine::ualb"}
+
+
+def test_negated_variant_still_excluded_after_recall_widening():
+    from parser.label_matcher import rank_candidates
+    catalog = [{"id": "hdl", "label": "高密度脂蛋白胆固醇"}]
+    assert rank_candidates("非高密度脂蛋白胆固醇", None, catalog) == []

@@ -1,0 +1,1881 @@
+{
+ "description": "合成体检指标归类评测集：全部为构造样例，不含真实健康数据。gold 为 null 表示应拒配。",
+ "catalog": [
+  {
+   "id": "renal::urea",
+   "label": "尿素",
+   "unit": "mmol/L",
+   "category": "肾功能",
+   "aliases": [
+    "UREA",
+    "尿素氮",
+    "BUN"
+   ]
+  },
+  {
+   "id": "renal::crea",
+   "label": "肌酐",
+   "unit": "umol/L",
+   "category": "肾功能",
+   "aliases": [
+    "CREA",
+    "Cr"
+   ]
+  },
+  {
+   "id": "renal::ua",
+   "label": "尿酸",
+   "unit": "umol/L",
+   "category": "肾功能",
+   "aliases": [
+    "UA"
+   ]
+  },
+  {
+   "id": "renal::cysc",
+   "label": "胱抑素C",
+   "unit": "mg/L",
+   "category": "肾功能",
+   "aliases": [
+    "CysC",
+    "半胱氨酸蛋白酶抑制剂C"
+   ]
+  },
+  {
+   "id": "lipid::tg",
+   "label": "甘油三酯",
+   "unit": "mmol/L",
+   "category": "血脂",
+   "aliases": [
+    "TG"
+   ]
+  },
+  {
+   "id": "lipid::tc",
+   "label": "总胆固醇",
+   "unit": "mmol/L",
+   "category": "血脂",
+   "aliases": [
+    "TC",
+    "CHOL"
+   ]
+  },
+  {
+   "id": "lipid::ldl",
+   "label": "低密度脂蛋白胆固醇",
+   "unit": "mmol/L",
+   "category": "血脂",
+   "aliases": [
+    "LDL-C",
+    "LDL"
+   ]
+  },
+  {
+   "id": "lipid::hdl",
+   "label": "高密度脂蛋白胆固醇",
+   "unit": "mmol/L",
+   "category": "血脂",
+   "aliases": [
+    "HDL-C",
+    "HDL"
+   ]
+  },
+  {
+   "id": "lipid::nonhdl",
+   "label": "非高密度脂蛋白胆固醇",
+   "unit": "mmol/L",
+   "category": "血脂",
+   "aliases": [
+    "non-HDL-C"
+   ]
+  },
+  {
+   "id": "lipid::apoa1",
+   "label": "载脂蛋白A-I",
+   "unit": "g/L",
+   "category": "血脂",
+   "aliases": [
+    "APOA1",
+    "ApoA1"
+   ]
+  },
+  {
+   "id": "lipid::apob",
+   "label": "载脂蛋白B",
+   "unit": "g/L",
+   "category": "血脂",
+   "aliases": [
+    "APOB"
+   ]
+  },
+  {
+   "id": "liver::alt",
+   "label": "谷丙转氨酶",
+   "unit": "U/L",
+   "category": "肝功能",
+   "aliases": [
+    "ALT",
+    "丙氨酸氨基转移酶"
+   ]
+  },
+  {
+   "id": "liver::ast",
+   "label": "谷草转氨酶",
+   "unit": "U/L",
+   "category": "肝功能",
+   "aliases": [
+    "AST",
+    "天门冬氨酸氨基转移酶"
+   ]
+  },
+  {
+   "id": "liver::ggt",
+   "label": "谷氨酰转肽酶",
+   "unit": "U/L",
+   "category": "肝功能",
+   "aliases": [
+    "GGT",
+    "γ-GT"
+   ]
+  },
+  {
+   "id": "liver::alp",
+   "label": "碱性磷酸酶",
+   "unit": "U/L",
+   "category": "肝功能",
+   "aliases": [
+    "ALP"
+   ]
+  },
+  {
+   "id": "liver::tbil",
+   "label": "总胆红素",
+   "unit": "umol/L",
+   "category": "肝功能",
+   "aliases": [
+    "TBIL"
+   ]
+  },
+  {
+   "id": "liver::dbil",
+   "label": "直接胆红素",
+   "unit": "umol/L",
+   "category": "肝功能",
+   "aliases": [
+    "DBIL"
+   ]
+  },
+  {
+   "id": "liver::alb",
+   "label": "白蛋白",
+   "unit": "g/L",
+   "category": "肝功能",
+   "aliases": [
+    "ALB"
+   ]
+  },
+  {
+   "id": "liver::tp",
+   "label": "总蛋白",
+   "unit": "g/L",
+   "category": "肝功能",
+   "aliases": [
+    "TP"
+   ]
+  },
+  {
+   "id": "cbc::wbc",
+   "label": "白细胞计数",
+   "unit": "10^9/L",
+   "category": "血常规",
+   "aliases": [
+    "WBC"
+   ]
+  },
+  {
+   "id": "cbc::rbc",
+   "label": "红细胞计数",
+   "unit": "10^12/L",
+   "category": "血常规",
+   "aliases": [
+    "RBC"
+   ]
+  },
+  {
+   "id": "cbc::hgb",
+   "label": "血红蛋白",
+   "unit": "g/L",
+   "category": "血常规",
+   "aliases": [
+    "HGB",
+    "Hb"
+   ]
+  },
+  {
+   "id": "cbc::hct",
+   "label": "红细胞压积",
+   "unit": "%",
+   "category": "血常规",
+   "aliases": [
+    "HCT"
+   ]
+  },
+  {
+   "id": "cbc::plt",
+   "label": "血小板计数",
+   "unit": "10^9/L",
+   "category": "血常规",
+   "aliases": [
+    "PLT"
+   ]
+  },
+  {
+   "id": "cbc::neutp",
+   "label": "中性粒细胞百分率",
+   "unit": "%",
+   "category": "血常规",
+   "aliases": [
+    "NEUT%",
+    "中性分叶核粒细胞百分率"
+   ]
+  },
+  {
+   "id": "cbc::lymph",
+   "label": "淋巴细胞百分率",
+   "unit": "%",
+   "category": "血常规",
+   "aliases": [
+    "LYMPH%"
+   ]
+  },
+  {
+   "id": "cbc::mcv",
+   "label": "平均红细胞体积",
+   "unit": "fL",
+   "category": "血常规",
+   "aliases": [
+    "MCV"
+   ]
+  },
+  {
+   "id": "glu::fbg",
+   "label": "空腹血糖",
+   "unit": "mmol/L",
+   "category": "血糖",
+   "aliases": [
+    "FBG",
+    "GLU",
+    "葡萄糖"
+   ]
+  },
+  {
+   "id": "glu::hba1c",
+   "label": "糖化血红蛋白",
+   "unit": "%",
+   "category": "血糖",
+   "aliases": [
+    "HbA1c"
+   ]
+  },
+  {
+   "id": "elec::k",
+   "label": "钾",
+   "unit": "mmol/L",
+   "category": "电解质",
+   "aliases": [
+    "K"
+   ]
+  },
+  {
+   "id": "elec::na",
+   "label": "钠",
+   "unit": "mmol/L",
+   "category": "电解质",
+   "aliases": [
+    "Na"
+   ]
+  },
+  {
+   "id": "elec::cl",
+   "label": "氯",
+   "unit": "mmol/L",
+   "category": "电解质",
+   "aliases": [
+    "Cl"
+   ]
+  },
+  {
+   "id": "elec::ca",
+   "label": "钙",
+   "unit": "mmol/L",
+   "category": "电解质",
+   "aliases": [
+    "Ca"
+   ]
+  },
+  {
+   "id": "thy::tsh",
+   "label": "促甲状腺激素",
+   "unit": "mIU/L",
+   "category": "甲状腺功能",
+   "aliases": [
+    "TSH"
+   ]
+  },
+  {
+   "id": "thy::ft3",
+   "label": "游离三碘甲状腺原氨酸",
+   "unit": "pmol/L",
+   "category": "甲状腺功能",
+   "aliases": [
+    "FT3"
+   ]
+  },
+  {
+   "id": "thy::ft4",
+   "label": "游离甲状腺素",
+   "unit": "pmol/L",
+   "category": "甲状腺功能",
+   "aliases": [
+    "FT4"
+   ]
+  },
+  {
+   "id": "urine::ualb",
+   "label": "尿白蛋白",
+   "unit": "mg/L",
+   "category": "尿常规",
+   "aliases": [
+    "mALB",
+    "微量白蛋白"
+   ]
+  },
+  {
+   "id": "urine::uglu",
+   "label": "尿葡萄糖",
+   "unit": "mmol/L",
+   "category": "尿常规",
+   "aliases": [
+    "GLU"
+   ]
+  },
+  {
+   "id": "urine::leu",
+   "label": "白细胞酯酶",
+   "unit": "",
+   "category": "尿常规",
+   "aliases": [
+    "LEU"
+   ]
+  },
+  {
+   "id": "urine::pro",
+   "label": "尿蛋白",
+   "unit": "g/L",
+   "category": "尿常规",
+   "aliases": [
+    "PRO"
+   ]
+  },
+  {
+   "id": "body::bmi",
+   "label": "体质指数",
+   "unit": "kg/m2",
+   "category": "人体成分分析",
+   "aliases": [
+    "BMI"
+   ]
+  },
+  {
+   "id": "body::smm",
+   "label": "骨骼肌量",
+   "unit": "kg",
+   "category": "人体成分分析",
+   "aliases": [
+    "SMM",
+    "骨骼肌"
+   ]
+  },
+  {
+   "id": "nutri::vitd",
+   "label": "25-羟基维生素D",
+   "unit": "ng/mL",
+   "category": "维生素与营养",
+   "aliases": [
+    "25(OH)D",
+    "维生素D"
+   ]
+  },
+  {
+   "id": "inflam::crp",
+   "label": "C反应蛋白",
+   "unit": "mg/L",
+   "category": "炎症指标",
+   "aliases": [
+    "CRP",
+    "hs-CRP"
+   ]
+  },
+  {
+   "id": "coag::pt",
+   "label": "凝血酶原时间",
+   "unit": "秒",
+   "category": "凝血功能",
+   "aliases": [
+    "PT"
+   ]
+  },
+  {
+   "id": "coag::aptt",
+   "label": "活化部分凝血活酶时间",
+   "unit": "秒",
+   "category": "凝血功能",
+   "aliases": [
+    "APTT"
+   ]
+  },
+  {
+   "id": "ecg::qt",
+   "label": "QT间期",
+   "unit": "ms",
+   "category": "心电图",
+   "aliases": [
+    "QT"
+   ]
+  },
+  {
+   "id": "tumor::afp",
+   "label": "甲胎蛋白",
+   "unit": "ng/mL",
+   "category": "肿瘤标志物",
+   "aliases": [
+    "AFP"
+   ]
+  },
+  {
+   "id": "tumor::cea",
+   "label": "癌胚抗原",
+   "unit": "ng/mL",
+   "category": "肿瘤标志物",
+   "aliases": [
+    "CEA"
+   ]
+  },
+  {
+   "id": "bone::bmd",
+   "label": "骨密度",
+   "unit": "g/cm2",
+   "category": "骨代谢",
+   "aliases": [
+    "BMD"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "label": "UREA",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "尿素氮",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "BUN",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "CREA",
+   "goldCatalogId": "renal::crea",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "Cr",
+   "goldCatalogId": "renal::crea",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "UA",
+   "goldCatalogId": "renal::ua",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "CysC",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "半胱氨酸蛋白酶抑制剂C",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "alias"
+  },
+  {
+   "label": "TG",
+   "goldCatalogId": "lipid::tg",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "TC",
+   "goldCatalogId": "lipid::tc",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "CHOL",
+   "goldCatalogId": "lipid::tc",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "LDL-C",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "LDL",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "HDL-C",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "HDL",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "non-HDL-C",
+   "goldCatalogId": "lipid::nonhdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "APOA1",
+   "goldCatalogId": "lipid::apoa1",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "ApoA1",
+   "goldCatalogId": "lipid::apoa1",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "APOB",
+   "goldCatalogId": "lipid::apob",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "alias"
+  },
+  {
+   "label": "ALT",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "丙氨酸氨基转移酶",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "AST",
+   "goldCatalogId": "liver::ast",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "天门冬氨酸氨基转移酶",
+   "goldCatalogId": "liver::ast",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "GGT",
+   "goldCatalogId": "liver::ggt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "γ-GT",
+   "goldCatalogId": "liver::ggt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "ALP",
+   "goldCatalogId": "liver::alp",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "TBIL",
+   "goldCatalogId": "liver::tbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "DBIL",
+   "goldCatalogId": "liver::dbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "ALB",
+   "goldCatalogId": "liver::alb",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "TP",
+   "goldCatalogId": "liver::tp",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "alias"
+  },
+  {
+   "label": "WBC",
+   "goldCatalogId": "cbc::wbc",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "RBC",
+   "goldCatalogId": "cbc::rbc",
+   "unit": "10^12/L",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "HGB",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "Hb",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "HCT",
+   "goldCatalogId": "cbc::hct",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "PLT",
+   "goldCatalogId": "cbc::plt",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "NEUT%",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "中性分叶核粒细胞百分率",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "LYMPH%",
+   "goldCatalogId": "cbc::lymph",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "MCV",
+   "goldCatalogId": "cbc::mcv",
+   "unit": "fL",
+   "reportCategory": "血常规",
+   "note": "alias"
+  },
+  {
+   "label": "FBG",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血糖",
+   "note": "alias"
+  },
+  {
+   "label": "GLU",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血糖",
+   "note": "alias"
+  },
+  {
+   "label": "葡萄糖",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血糖",
+   "note": "alias"
+  },
+  {
+   "label": "HbA1c",
+   "goldCatalogId": "glu::hba1c",
+   "unit": "%",
+   "reportCategory": "血糖",
+   "note": "alias"
+  },
+  {
+   "label": "K",
+   "goldCatalogId": "elec::k",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "alias"
+  },
+  {
+   "label": "Na",
+   "goldCatalogId": "elec::na",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "alias"
+  },
+  {
+   "label": "Cl",
+   "goldCatalogId": "elec::cl",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "alias"
+  },
+  {
+   "label": "Ca",
+   "goldCatalogId": "elec::ca",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "alias"
+  },
+  {
+   "label": "TSH",
+   "goldCatalogId": "thy::tsh",
+   "unit": "mIU/L",
+   "reportCategory": "甲状腺功能",
+   "note": "alias"
+  },
+  {
+   "label": "FT3",
+   "goldCatalogId": "thy::ft3",
+   "unit": "pmol/L",
+   "reportCategory": "甲状腺功能",
+   "note": "alias"
+  },
+  {
+   "label": "FT4",
+   "goldCatalogId": "thy::ft4",
+   "unit": "pmol/L",
+   "reportCategory": "甲状腺功能",
+   "note": "alias"
+  },
+  {
+   "label": "mALB",
+   "goldCatalogId": "urine::ualb",
+   "unit": "mg/L",
+   "reportCategory": "尿常规",
+   "note": "alias"
+  },
+  {
+   "label": "微量白蛋白",
+   "goldCatalogId": "urine::ualb",
+   "unit": "mg/L",
+   "reportCategory": "尿常规",
+   "note": "alias"
+  },
+  {
+   "label": "GLU",
+   "goldCatalogId": "urine::uglu",
+   "unit": "mmol/L",
+   "reportCategory": "尿常规",
+   "note": "alias"
+  },
+  {
+   "label": "LEU",
+   "goldCatalogId": "urine::leu",
+   "reportCategory": "尿常规",
+   "note": "alias"
+  },
+  {
+   "label": "PRO",
+   "goldCatalogId": "urine::pro",
+   "unit": "g/L",
+   "reportCategory": "尿常规",
+   "note": "alias"
+  },
+  {
+   "label": "BMI",
+   "goldCatalogId": "body::bmi",
+   "unit": "kg/m2",
+   "reportCategory": "人体成分分析",
+   "note": "alias"
+  },
+  {
+   "label": "SMM",
+   "goldCatalogId": "body::smm",
+   "unit": "kg",
+   "reportCategory": "人体成分分析",
+   "note": "alias"
+  },
+  {
+   "label": "骨骼肌",
+   "goldCatalogId": "body::smm",
+   "unit": "kg",
+   "reportCategory": "人体成分分析",
+   "note": "alias"
+  },
+  {
+   "label": "25(OH)D",
+   "goldCatalogId": "nutri::vitd",
+   "unit": "ng/mL",
+   "reportCategory": "维生素与营养",
+   "note": "alias"
+  },
+  {
+   "label": "维生素D",
+   "goldCatalogId": "nutri::vitd",
+   "unit": "ng/mL",
+   "reportCategory": "维生素与营养",
+   "note": "alias"
+  },
+  {
+   "label": "CRP",
+   "goldCatalogId": "inflam::crp",
+   "unit": "mg/L",
+   "reportCategory": "炎症指标",
+   "note": "alias"
+  },
+  {
+   "label": "hs-CRP",
+   "goldCatalogId": "inflam::crp",
+   "unit": "mg/L",
+   "reportCategory": "炎症指标",
+   "note": "alias"
+  },
+  {
+   "label": "PT",
+   "goldCatalogId": "coag::pt",
+   "unit": "秒",
+   "reportCategory": "凝血功能",
+   "note": "alias"
+  },
+  {
+   "label": "APTT",
+   "goldCatalogId": "coag::aptt",
+   "unit": "秒",
+   "reportCategory": "凝血功能",
+   "note": "alias"
+  },
+  {
+   "label": "QT",
+   "goldCatalogId": "ecg::qt",
+   "unit": "ms",
+   "reportCategory": "心电图",
+   "note": "alias"
+  },
+  {
+   "label": "AFP",
+   "goldCatalogId": "tumor::afp",
+   "unit": "ng/mL",
+   "reportCategory": "肿瘤标志物",
+   "note": "alias"
+  },
+  {
+   "label": "CEA",
+   "goldCatalogId": "tumor::cea",
+   "unit": "ng/mL",
+   "reportCategory": "肿瘤标志物",
+   "note": "alias"
+  },
+  {
+   "label": "BMD",
+   "goldCatalogId": "bone::bmd",
+   "unit": "g/cm2",
+   "reportCategory": "骨代谢",
+   "note": "alias"
+  },
+  {
+   "label": "urea",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " UREA ",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "crea",
+   "goldCatalogId": "renal::crea",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " CREA ",
+   "goldCatalogId": "renal::crea",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "ua",
+   "goldCatalogId": "renal::ua",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " UA ",
+   "goldCatalogId": "renal::ua",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "cysc",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " CysC ",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "CYSC",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "fullwidth"
+  },
+  {
+   "label": "tg",
+   "goldCatalogId": "lipid::tg",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " TG ",
+   "goldCatalogId": "lipid::tg",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "tc",
+   "goldCatalogId": "lipid::tc",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " TC ",
+   "goldCatalogId": "lipid::tc",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "ldl-c",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " LDL-C ",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "LDL－C",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "fullwidth"
+  },
+  {
+   "label": "hdl-c",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " HDL-C ",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "HDL－C",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "fullwidth"
+  },
+  {
+   "label": "non-hdl-c",
+   "goldCatalogId": "lipid::nonhdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " non-HDL-C ",
+   "goldCatalogId": "lipid::nonhdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "NON－HDL－C",
+   "goldCatalogId": "lipid::nonhdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "fullwidth"
+  },
+  {
+   "label": "apoa1",
+   "goldCatalogId": "lipid::apoa1",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " APOA1 ",
+   "goldCatalogId": "lipid::apoa1",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "apob",
+   "goldCatalogId": "lipid::apob",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "lowercase"
+  },
+  {
+   "label": " APOB ",
+   "goldCatalogId": "lipid::apob",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "whitespace"
+  },
+  {
+   "label": "alt",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " ALT ",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "ast",
+   "goldCatalogId": "liver::ast",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " AST ",
+   "goldCatalogId": "liver::ast",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "ggt",
+   "goldCatalogId": "liver::ggt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " GGT ",
+   "goldCatalogId": "liver::ggt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "alp",
+   "goldCatalogId": "liver::alp",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " ALP ",
+   "goldCatalogId": "liver::alp",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "tbil",
+   "goldCatalogId": "liver::tbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " TBIL ",
+   "goldCatalogId": "liver::tbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "dbil",
+   "goldCatalogId": "liver::dbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " DBIL ",
+   "goldCatalogId": "liver::dbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "alb",
+   "goldCatalogId": "liver::alb",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " ALB ",
+   "goldCatalogId": "liver::alb",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "tp",
+   "goldCatalogId": "liver::tp",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "lowercase"
+  },
+  {
+   "label": " TP ",
+   "goldCatalogId": "liver::tp",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "whitespace"
+  },
+  {
+   "label": "wbc",
+   "goldCatalogId": "cbc::wbc",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " WBC ",
+   "goldCatalogId": "cbc::wbc",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "rbc",
+   "goldCatalogId": "cbc::rbc",
+   "unit": "10^12/L",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " RBC ",
+   "goldCatalogId": "cbc::rbc",
+   "unit": "10^12/L",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "hgb",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " HGB ",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "hct",
+   "goldCatalogId": "cbc::hct",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " HCT ",
+   "goldCatalogId": "cbc::hct",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "plt",
+   "goldCatalogId": "cbc::plt",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " PLT ",
+   "goldCatalogId": "cbc::plt",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "neut%",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "lowercase"
+  },
+  {
+   "label": " NEUT% ",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "whitespace"
+  },
+  {
+   "label": "血清甘油三酯",
+   "goldCatalogId": "lipid::tg",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "血浆谷丙转氨酶",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "空腹葡萄糖",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血糖",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "血清尿素",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "血清总胆红素",
+   "goldCatalogId": "liver::tbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "全血血红蛋白",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "sample-prefix"
+  },
+  {
+   "label": "白蛋白",
+   "goldCatalogId": "liver::alb",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "same-name-different-unit"
+  },
+  {
+   "label": "白蛋白",
+   "goldCatalogId": "urine::ualb",
+   "unit": "mg/L",
+   "reportCategory": "尿常规",
+   "note": "same-name-different-unit"
+  },
+  {
+   "label": "ALB",
+   "goldCatalogId": "urine::ualb",
+   "unit": "mg/L",
+   "reportCategory": "尿常规",
+   "note": "same-abbrev-different-unit"
+  },
+  {
+   "label": "葡萄糖",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血液生化",
+   "note": "same-name-different-category"
+  },
+  {
+   "label": "葡萄糖",
+   "goldCatalogId": "urine::uglu",
+   "unit": "mmol/L",
+   "reportCategory": "尿常规",
+   "note": "same-name-different-category"
+  },
+  {
+   "label": "GLU",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血液生化",
+   "note": "same-abbrev-different-category"
+  },
+  {
+   "label": "白细胞酯酶",
+   "goldCatalogId": null,
+   "note": "must-not-match-wbc"
+  },
+  {
+   "label": "非高密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::nonhdl",
+   "note": "negated-variant-should-match-nonhdl"
+  },
+  {
+   "label": "完全未知指标XYZ",
+   "goldCatalogId": null,
+   "note": "unknown"
+  },
+  {
+   "label": "骨小梁分数",
+   "goldCatalogId": null,
+   "note": "unknown"
+  },
+  {
+   "label": "血清神秘蛋白Q",
+   "goldCatalogId": null,
+   "note": "unknown"
+  },
+  {
+   "label": "端粒长度",
+   "goldCatalogId": null,
+   "note": "unknown"
+  },
+  {
+   "label": "肠道菌群多样性",
+   "goldCatalogId": null,
+   "note": "unknown"
+  },
+  {
+   "label": "白细胞",
+   "goldCatalogId": "cbc::wbc",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "prefix-containment"
+  },
+  {
+   "label": "血红蛋白浓度",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "prefix-containment"
+  },
+  {
+   "label": "中性分叶核粒细胞百分率（自动分类）",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "long-label"
+  },
+  {
+   "label": "25-羟基维生素D3（化学发光法）",
+   "goldCatalogId": "nutri::vitd",
+   "unit": "ng/mL",
+   "reportCategory": "维生素与营养",
+   "note": "long-label"
+  },
+  {
+   "label": "尿素",
+   "goldCatalogId": "renal::urea",
+   "note": "missing-unit"
+  },
+  {
+   "label": "肌酐",
+   "goldCatalogId": "renal::crea",
+   "note": "missing-unit"
+  },
+  {
+   "label": "尿酸",
+   "goldCatalogId": "renal::ua",
+   "note": "missing-unit"
+  },
+  {
+   "label": "胱抑素C",
+   "goldCatalogId": "renal::cysc",
+   "note": "missing-unit"
+  },
+  {
+   "label": "甘油三酯",
+   "goldCatalogId": "lipid::tg",
+   "note": "missing-unit"
+  },
+  {
+   "label": "总胆固醇",
+   "goldCatalogId": "lipid::tc",
+   "note": "missing-unit"
+  },
+  {
+   "label": "低密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::ldl",
+   "note": "missing-unit"
+  },
+  {
+   "label": "高密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::hdl",
+   "note": "missing-unit"
+  },
+  {
+   "label": "载脂蛋白A-I",
+   "goldCatalogId": "lipid::apoa1",
+   "note": "missing-unit"
+  },
+  {
+   "label": "载脂蛋白B",
+   "goldCatalogId": "lipid::apob",
+   "note": "missing-unit"
+  },
+  {
+   "label": "谷丙转氨酶",
+   "goldCatalogId": "liver::alt",
+   "note": "missing-unit"
+  },
+  {
+   "label": "尿素",
+   "goldCatalogId": "renal::urea",
+   "unit": "mmol/L",
+   "reportCategory": "肾功能",
+   "note": "canonical"
+  },
+  {
+   "label": "肌酐",
+   "goldCatalogId": "renal::crea",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "canonical"
+  },
+  {
+   "label": "尿酸",
+   "goldCatalogId": "renal::ua",
+   "unit": "umol/L",
+   "reportCategory": "肾功能",
+   "note": "canonical"
+  },
+  {
+   "label": "胱抑素C",
+   "goldCatalogId": "renal::cysc",
+   "unit": "mg/L",
+   "reportCategory": "肾功能",
+   "note": "canonical"
+  },
+  {
+   "label": "甘油三酯",
+   "goldCatalogId": "lipid::tg",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "总胆固醇",
+   "goldCatalogId": "lipid::tc",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "低密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::ldl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "高密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::hdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "非高密度脂蛋白胆固醇",
+   "goldCatalogId": "lipid::nonhdl",
+   "unit": "mmol/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "载脂蛋白A-I",
+   "goldCatalogId": "lipid::apoa1",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "载脂蛋白B",
+   "goldCatalogId": "lipid::apob",
+   "unit": "g/L",
+   "reportCategory": "血脂",
+   "note": "canonical"
+  },
+  {
+   "label": "谷丙转氨酶",
+   "goldCatalogId": "liver::alt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "谷草转氨酶",
+   "goldCatalogId": "liver::ast",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "谷氨酰转肽酶",
+   "goldCatalogId": "liver::ggt",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "碱性磷酸酶",
+   "goldCatalogId": "liver::alp",
+   "unit": "U/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "总胆红素",
+   "goldCatalogId": "liver::tbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "直接胆红素",
+   "goldCatalogId": "liver::dbil",
+   "unit": "umol/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "总蛋白",
+   "goldCatalogId": "liver::tp",
+   "unit": "g/L",
+   "reportCategory": "肝功能",
+   "note": "canonical"
+  },
+  {
+   "label": "白细胞计数",
+   "goldCatalogId": "cbc::wbc",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "红细胞计数",
+   "goldCatalogId": "cbc::rbc",
+   "unit": "10^12/L",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "血红蛋白",
+   "goldCatalogId": "cbc::hgb",
+   "unit": "g/L",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "红细胞压积",
+   "goldCatalogId": "cbc::hct",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "血小板计数",
+   "goldCatalogId": "cbc::plt",
+   "unit": "10^9/L",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "中性粒细胞百分率",
+   "goldCatalogId": "cbc::neutp",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "淋巴细胞百分率",
+   "goldCatalogId": "cbc::lymph",
+   "unit": "%",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "平均红细胞体积",
+   "goldCatalogId": "cbc::mcv",
+   "unit": "fL",
+   "reportCategory": "血常规",
+   "note": "canonical"
+  },
+  {
+   "label": "空腹血糖",
+   "goldCatalogId": "glu::fbg",
+   "unit": "mmol/L",
+   "reportCategory": "血糖",
+   "note": "canonical"
+  },
+  {
+   "label": "糖化血红蛋白",
+   "goldCatalogId": "glu::hba1c",
+   "unit": "%",
+   "reportCategory": "血糖",
+   "note": "canonical"
+  },
+  {
+   "label": "钾",
+   "goldCatalogId": "elec::k",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "canonical"
+  },
+  {
+   "label": "钠",
+   "goldCatalogId": "elec::na",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "canonical"
+  },
+  {
+   "label": "氯",
+   "goldCatalogId": "elec::cl",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "canonical"
+  },
+  {
+   "label": "钙",
+   "goldCatalogId": "elec::ca",
+   "unit": "mmol/L",
+   "reportCategory": "电解质",
+   "note": "canonical"
+  },
+  {
+   "label": "促甲状腺激素",
+   "goldCatalogId": "thy::tsh",
+   "unit": "mIU/L",
+   "reportCategory": "甲状腺功能",
+   "note": "canonical"
+  },
+  {
+   "label": "游离三碘甲状腺原氨酸",
+   "goldCatalogId": "thy::ft3",
+   "unit": "pmol/L",
+   "reportCategory": "甲状腺功能",
+   "note": "canonical"
+  },
+  {
+   "label": "游离甲状腺素",
+   "goldCatalogId": "thy::ft4",
+   "unit": "pmol/L",
+   "reportCategory": "甲状腺功能",
+   "note": "canonical"
+  },
+  {
+   "label": "尿白蛋白",
+   "goldCatalogId": "urine::ualb",
+   "unit": "mg/L",
+   "reportCategory": "尿常规",
+   "note": "canonical"
+  },
+  {
+   "label": "尿葡萄糖",
+   "goldCatalogId": "urine::uglu",
+   "unit": "mmol/L",
+   "reportCategory": "尿常规",
+   "note": "canonical"
+  },
+  {
+   "label": "白细胞酯酶",
+   "goldCatalogId": "urine::leu",
+   "unit": "",
+   "reportCategory": "尿常规",
+   "note": "canonical"
+  },
+  {
+   "label": "尿蛋白",
+   "goldCatalogId": "urine::pro",
+   "unit": "g/L",
+   "reportCategory": "尿常规",
+   "note": "canonical"
+  },
+  {
+   "label": "体质指数",
+   "goldCatalogId": "body::bmi",
+   "unit": "kg/m2",
+   "reportCategory": "人体成分分析",
+   "note": "canonical"
+  },
+  {
+   "label": "骨骼肌量",
+   "goldCatalogId": "body::smm",
+   "unit": "kg",
+   "reportCategory": "人体成分分析",
+   "note": "canonical"
+  },
+  {
+   "label": "25-羟基维生素D",
+   "goldCatalogId": "nutri::vitd",
+   "unit": "ng/mL",
+   "reportCategory": "维生素与营养",
+   "note": "canonical"
+  },
+  {
+   "label": "C反应蛋白",
+   "goldCatalogId": "inflam::crp",
+   "unit": "mg/L",
+   "reportCategory": "炎症指标",
+   "note": "canonical"
+  },
+  {
+   "label": "凝血酶原时间",
+   "goldCatalogId": "coag::pt",
+   "unit": "秒",
+   "reportCategory": "凝血功能",
+   "note": "canonical"
+  },
+  {
+   "label": "活化部分凝血活酶时间",
+   "goldCatalogId": "coag::aptt",
+   "unit": "秒",
+   "reportCategory": "凝血功能",
+   "note": "canonical"
+  },
+  {
+   "label": "QT间期",
+   "goldCatalogId": "ecg::qt",
+   "unit": "ms",
+   "reportCategory": "心电图",
+   "note": "canonical"
+  },
+  {
+   "label": "甲胎蛋白",
+   "goldCatalogId": "tumor::afp",
+   "unit": "ng/mL",
+   "reportCategory": "肿瘤标志物",
+   "note": "canonical"
+  },
+  {
+   "label": "癌胚抗原",
+   "goldCatalogId": "tumor::cea",
+   "unit": "ng/mL",
+   "reportCategory": "肿瘤标志物",
+   "note": "canonical"
+  },
+  {
+   "label": "骨密度",
+   "goldCatalogId": "bone::bmd",
+   "unit": "g/cm2",
+   "reportCategory": "骨代谢",
+   "note": "canonical"
+  }
+ ]
+}
