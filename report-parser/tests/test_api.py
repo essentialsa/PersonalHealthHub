@@ -81,3 +81,88 @@ def test_parse_report_file_too_large():
         files={"file": ("large.pdf", io.BytesIO(large_content), "application/pdf")}
     )
     assert response.status_code == 400
+
+
+# ── /api/match-labels 契约 ──
+
+CATALOG = [{"id": "renal::urea", "label": "尿素"}]
+
+
+def test_match_labels_legacy_request_without_contexts_still_works():
+    response = client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": CATALOG})
+    assert response.status_code == 200
+    assert response.json() == {
+        "matches": [{"label": "UREA", "catalogId": None, "catalogLabel": None, "suggestedCategory": None}]
+    }
+
+
+def test_match_labels_accepts_contexts_and_catalog_metadata():
+    response = client.post("/api/match-labels", json={
+        "labels": ["UREA"],
+        "labelContexts": [{"label": "UREA", "unit": "mmol/L", "reportCategory": "血液生化"}],
+        "catalog": [{"id": "renal::urea", "label": "尿素", "unit": "mmol/L",
+                     "category": "肾功能", "aliases": ["UREA", "尿素氮"]}],
+    })
+    assert response.status_code == 200
+    assert response.json()["matches"][0]["label"] == "UREA"
+
+
+def test_match_labels_one_output_per_input_in_order():
+    response = client.post("/api/match-labels", json={"labels": ["B", "A", "C"], "catalog": CATALOG})
+    assert [m["label"] for m in response.json()["matches"]] == ["B", "A", "C"]
+
+
+def test_match_labels_rejects_empty_labels():
+    assert client.post("/api/match-labels", json={"labels": [], "catalog": CATALOG}).status_code == 400
+
+
+def test_match_labels_rejects_empty_catalog():
+    assert client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": []}).status_code == 400
+
+
+def test_match_labels_drops_catalog_entries_missing_id_or_label():
+    response = client.post("/api/match-labels", json={
+        "labels": ["UREA"],
+        "catalog": [{"id": "", "label": "无id"}, {"id": "x", "label": ""}, *CATALOG],
+    })
+    assert response.status_code == 200
+
+
+def test_match_labels_all_invalid_catalog_entries_is_400():
+    response = client.post("/api/match-labels", json={
+        "labels": ["UREA"], "catalog": [{"id": "", "label": ""}],
+    })
+    assert response.status_code == 400
+
+
+def test_match_labels_rejects_over_100_labels():
+    response = client.post("/api/match-labels", json={
+        "labels": [f"L{i}" for i in range(101)], "catalog": CATALOG,
+    })
+    assert response.status_code == 400
+
+
+def test_match_labels_rejects_over_2000_catalog_entries():
+    response = client.post("/api/match-labels", json={
+        "labels": ["UREA"],
+        "catalog": [{"id": f"c{i}", "label": f"指标{i}"} for i in range(2001)],
+    })
+    assert response.status_code == 400
+
+
+def test_match_labels_rejects_overlong_label():
+    response = client.post("/api/match-labels", json={"labels": ["x" * 201], "catalog": CATALOG})
+    assert response.status_code == 400
+
+
+def test_match_labels_rejects_wrong_types():
+    assert client.post("/api/match-labels", json={"labels": "UREA", "catalog": CATALOG}).status_code == 422
+    assert client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": ["not-an-object"]}).status_code == 400
+
+
+def test_match_labels_response_fields_are_typed_nulls():
+    body = client.post("/api/match-labels", json={"labels": ["UREA"], "catalog": CATALOG}).json()
+    suggestion = body["matches"][0]
+    assert set(suggestion) == {"label", "catalogId", "catalogLabel", "suggestedCategory"}
+    assert suggestion["catalogId"] is None
+    assert suggestion["catalogLabel"] is None

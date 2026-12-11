@@ -1,195 +1,450 @@
-"""未匹配指标的免费模型语义匹配：用户指标库清单 + 未命中名称 → 建议映射。
+"""未匹配指标的文本模型语义匹配：候选召回 → 小批量 Qwen → 白名单校验。
 
-与 vision_engine 共用同一套 VISION_LLM_* 环境变量（默认 glm-4v-flash，免费），
-纯文本调用，无图片。模型只做"建议"，前端仍要求人工确认后应用。
+只读 TEXT_LLM_*（见 text_llm），与 vision_engine 的 VISION_LLM_* 完全隔离，
+缺失或失败时不回退视觉配置。模型只做"建议"，前端仍要求人工确认后应用。
 """
 import json
 import logging
-import os
 import re
-from typing import Any, Dict, List, Optional
+import time
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-import httpx
+from parser import text_llm
+from parser.text_llm import (
+    TextLLMContextOverflow,
+    TextLLMEmptyContent,
+    TextLLMError,
+    TextLLMRetryable,
+    TextLLMTruncated,
+)
 
 logger = logging.getLogger("medical-report-label-matcher")
 
+TOP_K = 8
+BATCH_SIZE = 5
+TOTAL_BUDGET_SECONDS = 35.0
+PROMPT_CHAR_BUDGET = 6000
+BASE_MAX_TOKENS = 1024
+THINKING_RETRY_MAX_TOKENS = 1536
+RETRY_BACKOFF_SECONDS = 0.5
+
 SYSTEM_PROMPT = """
-你是中文体检指标命名匹配助手。用户维护了一个体检指标库，现在有一些 OCR 识别出的
-未匹配指标名称，请把每个名称对齐到指标库中语义相同（或同一指标的不同写法）的条目。
+你是中文体检指标命名匹配助手。每个待匹配名称都附带一组候选指标（来自用户指标库）。
+请把名称对齐到语义相同（或同一指标的不同写法）的候选条目。
 
 严格遵守以下规则：
 1. 只做语义对齐：同名不同写法（全半角、括号、简称、前后缀差异，如"血清甘油三酯"对
    "甘油三酯"、"载脂蛋白A1"对"载脂蛋白A-I"）才算匹配。
 2. 不确定就返回 null，绝不猜；语义不同的指标（如"白细胞"对"白细胞酯酶"）必须返回 null。
-3. 只在给定的 catalog 里选，不得编造新条目。
-4. label 原样返回输入的名称，不要改写。
-5. 每个元素都必须给出 suggestedCategory：依据医学常识给出分类名，优先常规体检分类名（如"肝功能"、
-   "肾功能"、"血常规"、"血脂"、"电解质"、"甲状腺功能"）；非常见指标按语义归入最接近的分类
-   （如"骨骼肌"→"人体成分分析"、"25-羟基维生素D"→"维生素与营养"、"中性分叶核粒细胞百分率"→"血常规"）；
-   只有指标名完全无法辨认时才返回 null；即匹配到 catalog 条目也要给出 suggestedCategory。
-6. 只返回一个 JSON 对象，格式：
-   {"matches": [{"label": "输入名称", "catalogId": "条目id或null", "catalogLabel": "条目名或null", "suggestedCategory": "建议分类名或null"}]}
+3. catalogId 只能取该项 candidates 里给出的 id，不得使用其他项的 id，不得编造。
+4. label 原样返回输入的名称，不要改写；每个输入名称都要在 matches 里出现一次。
+5. suggestedCategory 优先取所选候选的 category；无候选命中时依据医学常识给出常规体检
+   分类名（如"肝功能"、"肾功能"、"血常规"、"血脂"、"电解质"、"甲状腺功能"）；无法辨认返回 null。
+6. 单位或报告分类明显矛盾的候选不得选用。
+7. 只返回一个 JSON 对象，格式：
+   {"matches": [{"label": "输入名称", "catalogId": "候选id或null", "suggestedCategory": "分类名或null"}]}
 """.strip()
-
-
-def _first_env(*names: str) -> Optional[str]:
-    for name in names:
-        value = os.getenv(name, "").strip()
-        if value:
-            return value
-    return None
-
-
-def get_label_matcher_status() -> Dict[str, Any]:
-    api_key = _first_env("VISION_LLM_API_KEY", "OCR_LLM_API_KEY", "OPENAI_API_KEY", "LLM_API_KEY")
-    base_url = _first_env(
-        "VISION_LLM_BASE_URL", "OCR_LLM_BASE_URL", "OPENAI_BASE_URL", "LLM_BASE_URL",
-    ) or "https://api.deepseek.com/v1"
-    model = _first_env("VISION_LLM_MODEL", "OCR_LLM_MODEL", "OPENAI_MODEL", "LLM_MODEL") or "deepseek-flash"
-    return {
-        "api_key_configured": bool(api_key),
-        "base_url": base_url.rstrip("/"),
-        "model": model,
-        "timeout_sec": max(10, int(os.getenv("VISION_LLM_TIMEOUT_SEC", os.getenv("OCR_LLM_TIMEOUT_SEC", "30")))),
-    }
-
-
-def _strip_code_fences(value: str) -> str:
-    text = value.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-    return text.strip()
-
-
-def _normalize_label(value: str) -> str:
-    return re.sub(r"[\s_：:()（）[\]【】{}<>《》,，、;；/\\|+\-.]+", "", value.strip().lower())
 
 
 class LabelMatcherError(RuntimeError):
     """匹配调用失败，message 面向用户（中文）。"""
 
 
+@dataclass
+class LabelMatchResult:
+    matches: List[Dict[str, Any]]
+    # 在预算内送入模型且返回可解析 schema 的 label 数（模型明确拒配也计入）
+    processed_count: int = 0
+    # 因预算耗尽或批次失败降级为 null 的 label 数
+    degraded_count: int = 0
+    batch_count: int = 0
+    empty_response_count: int = 0
+    elapsed_sec: float = 0.0
+    usage_totals: Dict[str, Any] = field(default_factory=dict)
+
+
+def get_label_matcher_status() -> Dict[str, Any]:
+    return text_llm.get_text_llm_status()
+
+
+def _normalize_label(value: str) -> str:
+    text = unicodedata.normalize("NFKC", value).strip().lower()
+    text = text.replace("·", "").replace("•", "")
+    return re.sub(r"[\s_：:()（）[\]【】{}<>《》,，、;；/\\|+\-.]+", "", text)
+
+
+def _normalize_unit(value: str) -> str:
+    text = unicodedata.normalize("NFKC", value).strip().lower()
+    text = text.replace("µ", "u").replace("μ", "u").replace("×", "x").replace("*", "x")
+    return re.sub(r"\s+", "", text)
+
+
+def _strip_specifiers(label: str) -> str:
+    return re.sub(r"^(血清|血浆|全血|空腹|餐后|随机)+", "", label)
+
+
+def _tokens(*values: Optional[str]) -> List[str]:
+    tokens: List[str] = []
+    seen = set()
+
+    def add(text: Optional[str]) -> None:
+        if not text:
+            return
+        normalized = _normalize_label(text)
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            tokens.append(normalized)
+
+    for value in values:
+        if not value:
+            continue
+        add(value)
+        for match in re.finditer(r"[（(]([^（）()]+)[）)]", value):
+            add(match.group(1))
+        add(re.sub(r"[（(][^（）()]+[）)]", " ", value))
+        for part in re.split(r"[,\s，、;；/\\|]+", value):
+            add(part)
+    return tokens
+
+
+def _similarity(a: str, b: str) -> float:
+    if a == b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, start=1):
+        current = [i]
+        for j, cb in enumerate(b, start=1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        previous = current
+    return 1.0 - previous[-1] / max(len(a), len(b))
+
+
+def _is_negated_variant(a: str, b: str) -> bool:
+    return (a.startswith("非") and a[1:] == b) or (b.startswith("非") and b[1:] == a)
+
+
+def _is_negated_containment(longer: str, shorter: str) -> bool:
+    idx = longer.find(shorter)
+    return idx >= 1 and longer[idx - 1] == "非"
+
+
+def _token_score(raw_tokens: Sequence[str], candidate_tokens: Sequence[str]) -> float:
+    """与前端首筛同源规则：精确、前缀包含、编辑距离；拒绝「非X」互配。"""
+    best = 0.0
+    for raw in raw_tokens:
+        for candidate in candidate_tokens:
+            if not raw or not candidate:
+                continue
+            if raw == candidate:
+                return 1.0
+            if _is_negated_variant(raw, candidate):
+                continue
+            min_len = min(len(raw), len(candidate))
+            max_len = max(len(raw), len(candidate))
+            if min_len >= 3 and (raw.startswith(candidate) or candidate.startswith(raw)):
+                negated = (
+                    _is_negated_containment(raw, candidate)
+                    if len(raw) >= len(candidate)
+                    else _is_negated_containment(candidate, raw)
+                )
+                containment = min_len / max_len
+                if not negated and containment >= 0.6:
+                    best = max(best, 0.87, containment)
+                continue
+            if min_len <= 2:
+                continue
+            score = _similarity(raw, candidate)
+            if score > best and score > 0.82:
+                best = score
+    return best
+
+
+def rank_candidates(
+    label: str,
+    context: Optional[Dict[str, Any]],
+    catalog: List[Dict[str, Any]],
+    k: int = TOP_K,
+) -> List[Dict[str, Any]]:
+    """只做候选召回，不做最终判定；复用前端首筛的归一化/编辑距离/单位约束。"""
+    context = context or {}
+    raw_tokens = list(dict.fromkeys(_tokens(label) + _tokens(_strip_specifiers(label))))
+    observed_unit = _normalize_unit(context.get("unit") or "")
+    report_category = _normalize_label(context.get("reportCategory") or "")
+
+    scored: List[Tuple[float, int, Dict[str, Any]]] = []
+    for index, entry in enumerate(catalog):
+        candidate_tokens = _tokens(entry.get("label"), entry.get("id"), *(entry.get("aliases") or []))
+        score = _token_score(raw_tokens, candidate_tokens)
+        if score <= 0:
+            continue
+        candidate_unit = _normalize_unit(entry.get("unit") or "")
+        if observed_unit and candidate_unit:
+            score += 0.04 if candidate_unit == observed_unit else -0.02
+        candidate_category = _normalize_label(entry.get("category") or "")
+        if report_category and candidate_category and report_category == candidate_category:
+            score += 0.02
+        scored.append((score, index, entry))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [entry for _, _, entry in scored[:k]]
+
+
+def _null_suggestion(label: str) -> Dict[str, Any]:
+    return {"label": label, "catalogId": None, "catalogLabel": None, "suggestedCategory": None}
+
+
+def _build_user_message(batch: List[str], candidates: Dict[str, List[Dict[str, Any]]], contexts: Dict[str, Any]) -> str:
+    items = []
+    for label in batch:
+        context = contexts.get(label) or {}
+        item: Dict[str, Any] = {"label": label}
+        if context.get("unit"):
+            item["unit"] = context["unit"]
+        if context.get("reportCategory"):
+            item["reportCategory"] = context["reportCategory"]
+        item["candidates"] = [
+            {
+                key: value
+                for key, value in (
+                    ("id", entry["id"]),
+                    ("label", entry["label"]),
+                    ("unit", entry.get("unit")),
+                    ("category", entry.get("category")),
+                )
+                if value
+            }
+            for entry in candidates.get(label, [])
+        ]
+        items.append(item)
+    return (
+        "待匹配指标（每项只能在自己的 candidates 里选 catalogId）：\n"
+        + json.dumps(items, ensure_ascii=False)
+        + '\n\n只输出一个 JSON object：{"matches":[{"label":..,"catalogId":..,"suggestedCategory":..}]}'
+    )
+
+
+def _shrink_batch(batch: List[str], candidates: Dict[str, List[Dict[str, Any]]], contexts: Dict[str, Any]) -> List[str]:
+    """序列化超过字符预算时缩小批次；字符数不是 token 数，只作保守上限。"""
+    current = list(batch)
+    while len(current) > 1 and len(_build_user_message(current, candidates, contexts)) > PROMPT_CHAR_BUDGET:
+        current = current[: max(1, len(current) // 2)]
+    return current
+
+
+def _reconcile(
+    batch: List[str],
+    raw_matches: Any,
+    candidates: Dict[str, List[Dict[str, Any]]],
+    allowed_categories: set,
+) -> Tuple[Dict[str, Dict[str, Any]], int]:
+    """按输入顺序回填；拒绝未知 label/越界 ID；返回 (结果, 已处理数)。"""
+    by_label: Dict[str, Dict[str, Any]] = {}
+    if isinstance(raw_matches, list):
+        for item in raw_matches:
+            if not isinstance(item, dict):
+                continue
+            label = item.get("label")
+            if not isinstance(label, str):
+                continue
+            label = label.strip()
+            if label not in batch or label in by_label:
+                continue
+            allowed_ids = {entry["id"]: entry for entry in candidates.get(label, [])}
+            catalog_id = item.get("catalogId")
+            category = item.get("suggestedCategory")
+            if not isinstance(category, str) or not category.strip():
+                category = None
+            else:
+                category = category.strip()
+                if category not in allowed_categories:
+                    category = None
+            if isinstance(catalog_id, str) and catalog_id in allowed_ids:
+                entry = allowed_ids[catalog_id]
+                by_label[label] = {
+                    "label": label,
+                    "catalogId": catalog_id,
+                    # canonical 名称由后端回填，绝不信任模型返回的名字
+                    "catalogLabel": entry["label"],
+                    "suggestedCategory": category or entry.get("category"),
+                }
+            else:
+                by_label[label] = {
+                    "label": label,
+                    "catalogId": None,
+                    "catalogLabel": None,
+                    "suggestedCategory": category,
+                }
+    return by_label, len(by_label)
+
+
 def match_labels(
     labels: List[str],
     catalog: List[Dict[str, Any]],
     *,
+    contexts: Optional[Dict[str, Any]] = None,
     use_mock: bool = False,
-) -> List[Dict[str, Any]]:
+) -> LabelMatchResult:
     if use_mock:
-        return [
-            {"label": label, "catalogId": None, "catalogLabel": None, "suggestedCategory": None}
-            for label in labels
-        ]
+        return LabelMatchResult(matches=[_null_suggestion(label) for label in labels], degraded_count=len(labels))
 
-    status = get_label_matcher_status()
-    api_key = _first_env("VISION_LLM_API_KEY", "OCR_LLM_API_KEY", "OPENAI_API_KEY", "LLM_API_KEY")
-    if not api_key:
-        raise LabelMatcherError("模型服务未配置 API Key：请设置 VISION_LLM_API_KEY 环境变量")
+    status = text_llm.get_text_llm_status()
+    if not status["api_key_configured"] or not status["base_url"] or not status["model"]:
+        raise LabelMatcherError("文本模型服务未配置：请设置 TEXT_LLM_BASE_URL / TEXT_LLM_API_KEY / TEXT_LLM_MODEL")
 
-    catalog_text = "\n".join(f"- {entry['id']}: {entry['label']}" for entry in catalog)
-    labels_text = "\n".join(f"- {label}" for label in labels)
-    user_message = (
-        f"指标库清单（id: 名称）：\n{catalog_text}\n\n"
-        f"未匹配指标名称：\n{labels_text}\n\n"
-        "请输出匹配结果 json（JSON object）。"
+    contexts = contexts or {}
+    started_at = time.monotonic()
+    deadline = started_at + TOTAL_BUDGET_SECONDS
+    candidates = {label: rank_candidates(label, contexts.get(label), catalog) for label in labels}
+    allowed_categories = {entry["category"] for entry in catalog if entry.get("category")}
+    allowed_categories.update(
+        context["reportCategory"] for context in contexts.values() if context.get("reportCategory")
     )
 
-    body: Dict[str, Any] = {
-        "model": status["model"],
-        "temperature": 0,
-        "max_tokens": min(1024, max(200, len(labels) * 40)),
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_message},
-        ],
-        "response_format": {"type": "json_object"},
-    }
-    # DeepSeek V4 思考模式默认开启，纯文本对齐任务关闭思考更快更稳
-    if "deepseek" in status["model"].lower():
-        body["thinking"] = {"type": "disabled"}
+    results: Dict[str, Dict[str, Any]] = {}
+    processed = 0
+    batches = 0
+    empty_responses = 0
+    usage_prompt = 0
+    usage_completion = 0
+    usage_unknown = 0
+    errors: List[TextLLMError] = []
 
+    pending = list(labels)
+    while pending:
+        if time.monotonic() >= deadline:
+            break
+        batch = _shrink_batch(pending[:BATCH_SIZE], candidates, contexts)
+        pending = pending[len(batch):]
+        batches += 1
+        outcome = _call_batch(
+            batch, candidates, contexts, allowed_categories,
+            deadline=deadline, max_tokens=BASE_MAX_TOKENS, errors=errors,
+        )
+        if outcome is None:
+            empty_responses += 1
+            continue
+        by_label, handled, usage = outcome
+        results.update(by_label)
+        processed += handled
+        if usage is None:
+            usage_unknown += 1
+        else:
+            usage_prompt += int(usage.get("prompt_tokens") or 0)
+            usage_completion += int(usage.get("completion_tokens") or 0)
+
+    matches = [results.get(label) or _null_suggestion(label) for label in labels]
+    elapsed = time.monotonic() - started_at
+    degraded = len(labels) - processed
+
+    # 全军覆没才上抛（前端据此降级手动命名）；部分成功不阻塞已有建议
+    if processed == 0 and errors:
+        raise LabelMatcherError(str(errors[0]))
+    if processed == 0 and empty_responses:
+        raise LabelMatcherError("文本模型未返回可解析内容")
+
+    logger.info(
+        "label_match_done labels=%d processed=%d degraded=%d batches=%d empty=%d elapsed_sec=%.2f "
+        "prompt_tokens=%s completion_tokens=%s usage_unknown_batches=%d",
+        len(labels), processed, degraded, batches, empty_responses, elapsed,
+        usage_prompt or "unknown", usage_completion or "unknown", usage_unknown,
+    )
+    return LabelMatchResult(
+        matches=matches,
+        processed_count=processed,
+        degraded_count=degraded,
+        batch_count=batches,
+        empty_response_count=empty_responses,
+        elapsed_sec=elapsed,
+        usage_totals={
+            "prompt_tokens": usage_prompt,
+            "completion_tokens": usage_completion,
+            "unknown_batches": usage_unknown,
+        },
+    )
+
+
+def _call_batch(
+    batch: List[str],
+    candidates: Dict[str, List[Dict[str, Any]]],
+    contexts: Dict[str, Any],
+    allowed_categories: set,
+    *,
+    deadline: float,
+    max_tokens: int,
+    errors: List[TextLLMError],
+    retried_transient: bool = False,
+    retried_budget: bool = False,
+):
+    """单批调用；上下文溢出按 5→2→1 拆批，瞬时错误在剩余预算内退避重试一次。
+
+    返回 None 表示该批降级；否则返回 (按 label 的结果, 已处理数, usage)。
+    """
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": _build_user_message(batch, candidates, contexts)},
+    ]
+    timeout = min(text_llm.get_text_llm_status()["timeout_sec"], remaining)
     try:
-        response = httpx.post(
-            f"{status['base_url']}/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json=body,
-            timeout=status["timeout_sec"],
-        )
-    except httpx.TimeoutException as exc:
-        raise LabelMatcherError("模型服务响应超时，请稍后重试") from exc
-    except httpx.HTTPError as exc:
-        raise LabelMatcherError("无法连接模型服务，请检查网络后重试") from exc
+        completion = text_llm.complete_json(messages, max_tokens=max_tokens, timeout_seconds=timeout)
+    except TextLLMContextOverflow:
+        if len(batch) == 1:
+            return {}, 0, None
+        mid = max(1, len(batch) // 2)
+        merged: Dict[str, Dict[str, Any]] = {}
+        handled = 0
+        for part in (batch[:mid], batch[mid:]):
+            sub = _call_batch(
+                part, candidates, contexts, allowed_categories,
+                deadline=deadline, max_tokens=max_tokens, errors=errors,
+                retried_transient=retried_transient, retried_budget=retried_budget,
+            )
+            if sub:
+                merged.update(sub[0])
+                handled += sub[1]
+        return merged, handled, None
+    except (TextLLMEmptyContent, TextLLMTruncated):
+        # 关思考失败/截断：在剩余预算内提高输出预算重试一次，绝不解析半截 JSON
+        if not retried_budget and max_tokens < THINKING_RETRY_MAX_TOKENS and deadline - time.monotonic() > 1:
+            return _call_batch(
+                batch, candidates, contexts, allowed_categories,
+                deadline=deadline, max_tokens=THINKING_RETRY_MAX_TOKENS, errors=errors,
+                retried_transient=retried_transient, retried_budget=True,
+            )
+        return None
+    except TextLLMRetryable as exc:
+        if not retried_transient and deadline - time.monotonic() > RETRY_BACKOFF_SECONDS + 1:
+            time.sleep(RETRY_BACKOFF_SECONDS)
+            return _call_batch(
+                batch, candidates, contexts, allowed_categories,
+                deadline=deadline, max_tokens=max_tokens, errors=errors,
+                retried_transient=True, retried_budget=retried_budget,
+            )
+        errors.append(exc)
+        logger.warning("label_match_batch_failed labels=%d reason=%s", len(batch), type(exc).__name__)
+        return None
+    except TextLLMError as exc:
+        errors.append(exc)
+        logger.warning("label_match_batch_error labels=%d reason=%s", len(batch), type(exc).__name__)
+        return None
 
-    if response.status_code in (401, 403):
-        raise LabelMatcherError("模型服务鉴权失败：请检查 VISION_LLM_API_KEY 是否正确")
-    if response.status_code == 429:
-        raise LabelMatcherError("模型服务限流或额度不足，请稍后重试")
-    if response.status_code >= 400:
-        logger.error("label_matcher_api_error status=%s body=%s", response.status_code, response.text[:300])
-        raise LabelMatcherError(f"模型服务返回错误（HTTP {response.status_code}），请稍后重试")
-
-    payload = response.json()
-    choices = payload.get("choices")
-    if not isinstance(choices, list) or not choices:
-        raise LabelMatcherError("模型服务返回数据格式错误")
-    message = choices[0].get("message") if isinstance(choices[0], dict) else None
-    content = message.get("content") if isinstance(message, dict) else None
-    if isinstance(content, list):
-        content = "\n".join(
-            item.get("text", "") if isinstance(item, dict) else str(item)
-            for item in content
-        )
-    if not isinstance(content, str) or not content.strip():
-        raise LabelMatcherError("模型未返回可解析内容")
-
-    text = _strip_code_fences(content)
-    # 括号配平提取首个完整 JSON 对象：模型输出带前后杂质（解释文字/尾随内容）时
-    # 朴素截断 text[start:] 会解析失败，与 vision_engine 共用同一提取器
     from parser.vision_engine import _extract_first_json_object
 
-    json_text = _extract_first_json_object(text)
+    json_text = _extract_first_json_object(completion.content)
     if json_text is None:
-        raise LabelMatcherError("模型返回的内容无法解析为 JSON")
+        return None
     try:
         parsed = json.loads(json_text)
-    except json.JSONDecodeError as exc:
-        raise LabelMatcherError("模型返回的内容无法解析为 JSON") from exc
-
-    raw_matches = parsed.get("matches") if isinstance(parsed, dict) else None
-    if not isinstance(raw_matches, list):
-        raise LabelMatcherError("模型返回的 JSON 结构不符合预期")
-
-    # 归一化：只保留请求中出现过的 label；catalogId 必须真实存在于 catalog
-    valid_ids = {str(entry["id"]): entry for entry in catalog}
-    requested = {label for label in labels}
-    matches: List[Dict[str, Any]] = []
-    for item in raw_matches:
-        if not isinstance(item, dict):
-            continue
-        label = str(item.get("label", "")).strip()
-        if label not in requested:
-            continue
-        catalog_id = item.get("catalogId")
-        catalog_label = item.get("catalogLabel")
-        suggested_category = item.get("suggestedCategory")
-        # 只接受非空字符串，其余（数字/空串/null/缺失）一律置 None
-        if isinstance(suggested_category, str) and suggested_category.strip():
-            suggested_category = suggested_category.strip()
-        else:
-            suggested_category = None
-        if isinstance(catalog_id, str) and catalog_id in valid_ids:
-            matches.append({
-                "label": label,
-                "catalogId": catalog_id,
-                "catalogLabel": str(catalog_label or valid_ids[catalog_id]["label"]),
-                "suggestedCategory": suggested_category,
-            })
-        else:
-            matches.append({
-                "label": label,
-                "catalogId": None,
-                "catalogLabel": None,
-                "suggestedCategory": suggested_category,
-            })
-    return matches
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    by_label, handled = _reconcile(batch, parsed.get("matches"), candidates, allowed_categories)
+    return by_label, handled, completion.usage

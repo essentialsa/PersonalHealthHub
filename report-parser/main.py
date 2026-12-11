@@ -2,7 +2,7 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import List, Optional
 import json
 import logging
@@ -68,13 +68,57 @@ class ExtractedIndicator(BaseModel):
     pageIndex: int
 
 
+MAX_MATCH_LABELS = 100
+MAX_MATCH_CATALOG = 2000
+MAX_MATCH_ALIASES = 20
+MAX_LABEL_CHARS = 200
+MAX_UNIT_CHARS = 32
+MAX_CATEGORY_CHARS = 64
+
+
+class LabelMatchContext(BaseModel):
+    """未匹配 label 的判别上下文；仅在 cluster 内一致时由前端发送。"""
+    label: str
+    unit: Optional[str] = None
+    reportCategory: Optional[str] = None
+
+
+class LabelMatchCatalogEntry(BaseModel):
+    id: str
+    label: str
+    unit: Optional[str] = None
+    category: Optional[str] = None
+    aliases: Optional[List[str]] = None
+
+
+class LabelMatchSuggestion(BaseModel):
+    label: str
+    catalogId: Optional[str] = None
+    catalogLabel: Optional[str] = None
+    suggestedCategory: Optional[str] = None
+
+
 class LabelMatchRequest(BaseModel):
     labels: List[str]
-    catalog: List[dict]
+    catalog: List[LabelMatchCatalogEntry]
+    labelContexts: Optional[List[LabelMatchContext]] = None
+
+    @field_validator("catalog", mode="before")
+    @classmethod
+    def _drop_incomplete_entries(cls, value):
+        # 旧调用方可能混入缺 id/label 的条目：沿用既有过滤语义而非整单报错
+        if not isinstance(value, list):
+            return value
+        return [
+            entry for entry in value
+            if isinstance(entry, dict)
+            and str(entry.get("id") or "").strip()
+            and str(entry.get("label") or "").strip()
+        ]
 
 
 class LabelMatchResponse(BaseModel):
-    matches: List[dict]
+    matches: List[LabelMatchSuggestion]
 
 
 class ParseResponse(BaseModel):
@@ -258,30 +302,64 @@ async def parse_report(file: UploadFile = File(...), page_range: Optional[str] =
         raise HTTPException(status_code=500, detail=f"解析失败: {str(e)}")
 
 
+def _clip(value: Optional[str], limit: int) -> Optional[str]:
+    if not isinstance(value, str):
+        return None
+    trimmed = value.strip()
+    return trimmed[:limit] or None
+
+
 @app.post("/api/match-labels", response_model=LabelMatchResponse)
 async def match_indicator_labels(request: LabelMatchRequest):
-    """未匹配指标的免费模型语义匹配：返回建议映射，前端仍需人工确认。"""
+    """未匹配指标的文本模型语义匹配：返回建议映射，前端仍需人工确认。"""
     labels = [label.strip() for label in request.labels if isinstance(label, str) and label.strip()]
     if not labels:
         raise HTTPException(status_code=400, detail="labels 不能为空")
-    if len(labels) > 100:
-        raise HTTPException(status_code=400, detail="labels 数量超过上限（100）")
+    if len(labels) > MAX_MATCH_LABELS:
+        raise HTTPException(status_code=400, detail=f"labels 数量超过上限（{MAX_MATCH_LABELS}）")
+    if any(len(label) > MAX_LABEL_CHARS for label in labels):
+        raise HTTPException(status_code=400, detail=f"单个 label 长度超过上限（{MAX_LABEL_CHARS}）")
+    if len(request.catalog) > MAX_MATCH_CATALOG:
+        raise HTTPException(status_code=400, detail=f"catalog 数量超过上限（{MAX_MATCH_CATALOG}）")
+
     catalog = [
-        {"id": str(entry.get("id", "")).strip(), "label": str(entry.get("label", "")).strip()}
+        {
+            "id": entry.id.strip(),
+            "label": entry.label.strip(),
+            "unit": _clip(entry.unit, MAX_UNIT_CHARS),
+            "category": _clip(entry.category, MAX_CATEGORY_CHARS),
+            "aliases": [
+                alias.strip()[:MAX_LABEL_CHARS]
+                for alias in (entry.aliases or [])[:MAX_MATCH_ALIASES]
+                if isinstance(alias, str) and alias.strip()
+            ],
+        }
         for entry in request.catalog
-        if isinstance(entry, dict) and entry.get("id") and entry.get("label")
     ]
     if not catalog:
         raise HTTPException(status_code=400, detail="catalog 不能为空")
+    if any(len(entry["label"]) > MAX_LABEL_CHARS for entry in catalog):
+        raise HTTPException(status_code=400, detail=f"catalog label 长度超过上限（{MAX_LABEL_CHARS}）")
+
+    requested = set(labels)
+    contexts = {}
+    for context in request.labelContexts or []:
+        label = context.label.strip()
+        if label in requested and label not in contexts:
+            contexts[label] = {
+                "unit": _clip(context.unit, MAX_UNIT_CHARS),
+                "reportCategory": _clip(context.reportCategory, MAX_CATEGORY_CHARS),
+            }
 
     started_at = time.perf_counter()
     try:
-        matches = match_labels(labels, catalog, use_mock=USE_MOCK)
+        result = match_labels(labels, catalog, contexts=contexts, use_mock=USE_MOCK)
         logger.info(
-            "match_labels_done labels=%d catalog=%d matches=%d elapsed_sec=%.2f",
-            len(labels), len(catalog), len(matches), time.perf_counter() - started_at,
+            "match_labels_done labels=%d catalog=%d matches=%d processed=%d degraded=%d elapsed_sec=%.2f",
+            len(labels), len(catalog), len(result.matches),
+            result.processed_count, result.degraded_count, time.perf_counter() - started_at,
         )
-        return {"matches": matches}
+        return {"matches": result.matches}
     except LabelMatcherError as e:
         logger.error("match_labels_error elapsed_sec=%.2f error=%s", time.perf_counter() - started_at, e)
         raise HTTPException(status_code=502, detail=str(e))
