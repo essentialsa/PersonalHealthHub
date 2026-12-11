@@ -23,6 +23,7 @@ import {
   clusterUnnamedIndicators,
   groupUnnamedClusters,
   matchUnnamedLabels,
+  buildClusterContext,
   mergeStandardRanges,
   normalizeIndicatorText,
   normalizeUnit,
@@ -264,12 +265,26 @@ export function MedicalReportImportDialog({ onImportRecords, onAddAttachment, ex
     }
     aiRequestedRef.current = clusterSignature;
     const catalog = existingCategories.flatMap(category =>
-      (category.items || []).map(item => ({ id: `${category.id}::${item.id}`, label: item.label })),
+      (category.items || []).map(item => ({
+        id: `${category.id}::${item.id}`,
+        label: item.label,
+        ...(item.unit ? { unit: item.unit } : {}),
+        ...(category.name ? { category: category.name } : {}),
+        ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+      })),
     );
     const labels = unnamedClusters.map(cluster => cluster.canonicalLabel);
+    const labelContexts = unnamedClusters.flatMap(cluster => {
+      const context = buildClusterContext(cluster);
+      return context ? [context] : [];
+    });
+    const signal = abortRef.current?.signal;
     setAiLoading(true);
-    void matchUnnamedLabels(labels, catalog, { signal: abortRef.current?.signal })
+    void matchUnnamedLabels(labels, catalog, { signal, labelContexts })
       .then(suggestions => {
+        if (signal?.aborted) {
+          return;
+        }
         if (!suggestions) {
           setAiCategoryMissed(true);
           return;
@@ -296,7 +311,11 @@ export function MedicalReportImportDialog({ onImportRecords, onAddAttachment, ex
         setAiSuggestions(prev => ({ ...prev, ...next }));
         setAiCategories(prev => ({ ...prev, ...nextCategories }));
       })
-      .finally(() => setAiLoading(false));
+      .finally(() => {
+        if (!signal?.aborted) {
+          setAiLoading(false);
+        }
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clusterSignature]);
 

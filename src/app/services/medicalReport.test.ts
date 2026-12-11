@@ -730,3 +730,160 @@ describe("parseMedicalReport 网络行为", () => {
     expect(result.totalPages).toBe(23);
   });
 });
+
+describe("buildClusterContext", () => {
+  const item = (over: Partial<ResolvedIndicator> = {}): ResolvedIndicator => ({
+    rawLabel: "UREA", value: 5, unit: "mmol/L", pageIndex: 0,
+    matchType: "none", confidence: { level: "low", score: 0, reasons: [] },
+    userItemFound: false, action: "unnamed", ...over,
+  });
+  const cluster = (items: ResolvedIndicator[]) => ({
+    key: "urea", canonicalLabel: "UREA", keys: ["urea"], items,
+  });
+
+  it("簇内一致时发送 unit 与 reportCategory", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    const ctx = buildClusterContext(cluster([
+      item({ reportCategory: "血液生化" }),
+      item({ reportCategory: "血液生化" }),
+    ]));
+    expect(ctx).toEqual({ label: "UREA", unit: "mmol/L", reportCategory: "血液生化" });
+  });
+
+  it("unit 冲突时省略 unit，不用首条值掩盖歧义", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    const ctx = buildClusterContext(cluster([
+      item({ unit: "mmol/L", reportCategory: "生化" }),
+      item({ unit: "mg/dL", reportCategory: "生化" }),
+    ]));
+    expect(ctx).toEqual({ label: "UREA", reportCategory: "生化" });
+  });
+
+  it("reportCategory 冲突时省略该字段", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    const ctx = buildClusterContext(cluster([
+      item({ reportCategory: "血液生化" }),
+      item({ reportCategory: "尿常规" }),
+    ]));
+    expect(ctx).toEqual({ label: "UREA", unit: "mmol/L" });
+  });
+
+  it("部分缺失也视为不一致", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    const ctx = buildClusterContext(cluster([
+      item({ reportCategory: "血液生化" }),
+      item({ reportCategory: undefined }),
+    ]));
+    expect(ctx).toEqual({ label: "UREA", unit: "mmol/L" });
+  });
+
+  it("归一化后相同视为一致（全半角/空白）", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    const ctx = buildClusterContext(cluster([
+      item({ unit: "mmol/L" }),
+      item({ unit: " ｍｍｏｌ／Ｌ " }),
+    ]));
+    expect(ctx?.unit).toBe("mmol/L");
+  });
+
+  it("两者都缺失时返回 null", async () => {
+    const { buildClusterContext } = await import("@/app/services/medicalReport");
+    expect(buildClusterContext(cluster([item({ unit: "", reportCategory: undefined })]))).toBeNull();
+  });
+});
+
+describe("matchUnnamedLabels 上下文与响应清洗", () => {
+  const loadFresh = async () => {
+    vi.resetModules();
+    vi.stubEnv("VITE_REPORT_PARSER_URLS", "https://ep1.example");
+    return await import("@/app/services/medicalReport");
+  };
+  const okResponse = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("旧调用不带 labelContexts 时请求体不含该字段", async () => {
+    let sent: any;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: any) => {
+      sent = JSON.parse(init.body);
+      return Promise.resolve(okResponse({ matches: [] }));
+    }));
+    const mod = await loadFresh();
+    await mod.matchUnnamedLabels(["UREA"], [{ id: "u", label: "尿素" }]);
+    expect(sent.labelContexts).toBeUndefined();
+    expect(sent.catalog).toEqual([{ id: "u", label: "尿素" }]);
+  });
+
+  it("发送 catalog 元数据与 cluster 上下文", async () => {
+    let sent: any;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: any) => {
+      sent = JSON.parse(init.body);
+      return Promise.resolve(okResponse({ matches: [] }));
+    }));
+    const mod = await loadFresh();
+    await mod.matchUnnamedLabels(
+      ["UREA"],
+      [{ id: "u", label: "尿素", unit: "mmol/L", category: "肾功能", aliases: ["UREA"] }],
+      { labelContexts: [{ label: "UREA", unit: "mmol/L", reportCategory: "血液生化" }] },
+    );
+    expect(sent.catalog[0]).toMatchObject({ unit: "mmol/L", category: "肾功能", aliases: ["UREA"] });
+    expect(sent.labelContexts).toEqual([{ label: "UREA", unit: "mmol/L", reportCategory: "血液生化" }]);
+  });
+
+  it("丢弃请求外的 label 与重复项", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(okResponse({
+      matches: [
+        { label: "UREA", catalogId: "u", catalogLabel: "尿素" },
+        { label: "UREA", catalogId: "other", catalogLabel: "别的" },
+        { label: "没请求过的", catalogId: "u", catalogLabel: "尿素" },
+      ],
+    }))));
+    const mod = await loadFresh();
+    const result = await mod.matchUnnamedLabels(["UREA"], [{ id: "u", label: "尿素" }]);
+    expect(result).toHaveLength(1);
+    expect(result![0].catalogId).toBe("u");
+  });
+
+  it("未知 catalogId 降级为 null，名称用本地 catalog 回填", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(okResponse({
+      matches: [
+        { label: "UREA", catalogId: "伪造::id", catalogLabel: "模型编的" },
+        { label: "TG", catalogId: "t", catalogLabel: "模型编的2" },
+      ],
+    }))));
+    const mod = await loadFresh();
+    const result = await mod.matchUnnamedLabels(["UREA", "TG"], [{ id: "t", label: "甘油三酯" }]);
+    expect(result![0]).toMatchObject({ catalogId: null, catalogLabel: null });
+    expect(result![1]).toMatchObject({ catalogId: "t", catalogLabel: "甘油三酯" });
+  });
+
+  it("非法响应结构返回 null（降级手动命名）", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(okResponse({ nope: [] }))));
+    const mod = await loadFresh();
+    expect(await mod.matchUnnamedLabels(["UREA"], [{ id: "u", label: "尿素" }])).toBeNull();
+  });
+
+  it("总体失败返回 null，不抛异常", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("boom", { status: 502 }))));
+    const mod = await loadFresh();
+    expect(await mod.matchUnnamedLabels(["UREA"], [{ id: "u", label: "尿素" }])).toBeNull();
+  });
+
+  it("部分 null 建议保留，不整体丢弃", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(okResponse({
+      matches: [
+        { label: "UREA", catalogId: null, catalogLabel: null, suggestedCategory: "肾功能" },
+        { label: "TG", catalogId: "t", catalogLabel: "甘油三酯", suggestedCategory: null },
+      ],
+    }))));
+    const mod = await loadFresh();
+    const result = await mod.matchUnnamedLabels(["UREA", "TG"], [{ id: "t", label: "甘油三酯" }]);
+    expect(result).toHaveLength(2);
+    expect(result![0].suggestedCategory).toBe("肾功能");
+    expect(result![1].catalogId).toBe("t");
+  });
+});

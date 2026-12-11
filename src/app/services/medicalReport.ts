@@ -1245,6 +1245,18 @@ export function groupUnnamedClusters(
 export interface LabelMatchCatalogEntry {
   id: string;
   label: string;
+  /** 用户指标项单位：仅用于提高「同缩写不同指标」的判别力 */
+  unit?: string;
+  /** 用户分类名 */
+  category?: string;
+  aliases?: string[];
+}
+
+/** 未匹配 label 的判别上下文；unit/reportCategory 仅在 cluster 内一致时发送 */
+export interface LabelMatchContext {
+  label: string;
+  unit?: string;
+  reportCategory?: string;
 }
 
 export interface LabelMatchSuggestion {
@@ -1255,19 +1267,55 @@ export interface LabelMatchSuggestion {
   suggestedCategory?: string | null;
 }
 
+export interface LabelMatchOptions extends ParseRequestOptions {
+  /** 可选上下文；不传时后端按旧契约工作 */
+  labelContexts?: LabelMatchContext[];
+}
+
 /**
- * 把未命中的指标名列表发给后端薄接口，由免费模型（GLM-4V-Flash 文本模式）
- * 做语义匹配。走与 /api/parse 相同的多端点兜底；全部失败时返回 null，
+ * 从 cluster 构造判别上下文：unit/reportCategory 只在簇内归一化后完全一致时发送，
+ * 存在冲突就省略该字段，不用首条值掩盖歧义。两者都缺失时返回 null。
+ */
+export function buildClusterContext(cluster: UnnamedCluster): LabelMatchContext | null {
+  const consistent = (values: (string | undefined)[], normalize: (value: string) => string): string | undefined => {
+    const present = values.filter((value): value is string => Boolean(value && value.trim()));
+    if (present.length === 0 || present.length !== values.length) {
+      return undefined;
+    }
+    const normalized = new Set(present.map(value => normalize(value)));
+    return normalized.size === 1 ? present[0].trim() : undefined;
+  };
+
+  const unit = consistent(cluster.items.map(item => item.unit), normalizeUnit);
+  const reportCategory = consistent(
+    cluster.items.map(item => item.reportCategory),
+    normalizeIndicatorText,
+  );
+  if (!unit && !reportCategory) {
+    return null;
+  }
+  return {
+    label: cluster.canonicalLabel,
+    ...(unit ? { unit } : {}),
+    ...(reportCategory ? { reportCategory } : {}),
+  };
+}
+
+/**
+ * 把未命中的指标名列表发给后端薄接口，由独立配置的文本模型做语义匹配。
+ * 走与 /api/parse 相同的多端点兜底；全部失败时返回 null，
  * 调用方应静默降级为纯手动命名。
  */
 export async function matchUnnamedLabels(
   labels: string[],
   catalog: LabelMatchCatalogEntry[],
-  options: ParseRequestOptions = {},
+  options: LabelMatchOptions = {},
 ): Promise<LabelMatchSuggestion[] | null> {
   if (labels.length === 0 || catalog.length === 0 || PARSER_ENDPOINTS.length === 0) {
     return null;
   }
+  const requested = new Set(labels);
+  const labelContexts = (options.labelContexts || []).filter(context => requested.has(context.label));
   const errors: EndpointAttemptError[] = [];
   for (const endpoint of PARSER_ENDPOINTS) {
     try {
@@ -1278,7 +1326,14 @@ export async function matchUnnamedLabels(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             labels,
-            catalog: catalog.map(item => ({ id: item.id, label: item.label })),
+            catalog: catalog.map(item => ({
+              id: item.id,
+              label: item.label,
+              ...(item.unit ? { unit: item.unit } : {}),
+              ...(item.category ? { category: item.category } : {}),
+              ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+            })),
+            ...(labelContexts.length > 0 ? { labelContexts } : {}),
           }),
         },
         45000,
@@ -1293,15 +1348,26 @@ export async function matchUnnamedLabels(
         errors.push({ endpoint, message: "响应缺少 matches 字段" });
         continue;
       }
-      return payload.matches
-        .filter((m): m is { label: string; catalogId: string | null; catalogLabel: string | null; suggestedCategory?: string | null } =>
-          typeof m.label === "string" && m.label.length > 0)
-        .map(m => ({
+      const catalogById = new Map(catalog.map(item => [item.id, item]));
+      const seen = new Set<string>();
+      const suggestions: LabelMatchSuggestion[] = [];
+      for (const m of payload.matches) {
+        if (!m || typeof m.label !== "string" || !requested.has(m.label) || seen.has(m.label)) {
+          continue;
+        }
+        seen.add(m.label);
+        // 只接受本次 catalog 里真实存在的 id；名称一律用本地 catalog 回填
+        const hit = typeof m.catalogId === "string" ? catalogById.get(m.catalogId) : undefined;
+        suggestions.push({
           label: m.label,
-          catalogId: typeof m.catalogId === "string" ? m.catalogId : null,
-          catalogLabel: typeof m.catalogLabel === "string" ? m.catalogLabel : null,
-          suggestedCategory: typeof m.suggestedCategory === "string" ? m.suggestedCategory : null,
-        }));
+          catalogId: hit ? hit.id : null,
+          catalogLabel: hit ? hit.label : null,
+          suggestedCategory: typeof m.suggestedCategory === "string" && m.suggestedCategory.trim()
+            ? m.suggestedCategory
+            : null,
+        });
+      }
+      return suggestions;
     } catch (error) {
       errors.push({
         endpoint,

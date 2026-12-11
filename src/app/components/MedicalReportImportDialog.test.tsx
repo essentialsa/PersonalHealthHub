@@ -1308,3 +1308,142 @@ describe("MedicalReportImportDialog E2E", () => {
     expect(itemDefs).toEqual([{ label: "尿酸", unit: "μmol/L", referenceRange: "150-420" }]);
   });
 });
+
+describe("AM-12 cluster 上下文与人工确认回归", () => {
+  const actualModule = () =>
+    (medicalReport as unknown as { __actualModule: typeof medicalReport }).__actualModule;
+
+  const setupUnnamed = (indicators: unknown[]) => {
+    const actual = actualModule();
+    vi.mocked(medicalReport.checkParserService).mockResolvedValue({
+      online: true, endpoint: "http://127.0.0.1:8000", tried: ["http://127.0.0.1:8000"],
+    });
+    vi.mocked(medicalReport.parseMedicalReport).mockResolvedValue({
+      ...mockParseResult, indicators,
+    } as unknown as typeof mockParseResult);
+    vi.mocked(medicalReport.extractIndicatorsFromTables).mockReturnValue(indicators as never);
+    vi.mocked(medicalReport.resolveIndicators).mockImplementation(actual.resolveIndicators);
+    vi.mocked(medicalReport.clusterUnnamedIndicators).mockImplementation(actual.clusterUnnamedIndicators);
+    vi.mocked(medicalReport.groupByAction).mockImplementation(actual.groupByAction);
+    vi.mocked(medicalReport.getCategoriesToCreate).mockImplementation(actual.getCategoriesToCreate);
+  };
+
+  const renderAndParse = async (props: Record<string, unknown> = {}) => {
+    render(<MedicalReportImportDialog onImportRecords={mockImportRecords} {...props} />);
+    fireEvent.click(screen.getByText("报告导入"));
+    const file = new File(["dummy"], "report.pdf", { type: "application/pdf" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [file], writable: false });
+    fireEvent.change(input);
+    await waitFor(() => expect(screen.getByText("开始解析")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("开始解析"));
+  };
+
+  afterEach(() => {
+    vi.mocked(medicalReport.resolveIndicators).mockReturnValue(mockMatched);
+    vi.mocked(medicalReport.clusterUnnamedIndicators).mockReturnValue([]);
+    vi.mocked(medicalReport.groupByAction).mockReturnValue(mockGrouped);
+    vi.mocked(medicalReport.matchUnnamedLabels).mockResolvedValue(null);
+    vi.clearAllMocks();
+  });
+
+  it("cluster 内 unit/reportCategory 一致时随请求发送", async () => {
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", reportCategory: "血液生化", pageIndex: 0 },
+      { rawLabel: "未知指标Q", value: 1.5, unit: "mmol/L", reportCategory: "血液生化", pageIndex: 0 },
+    ]);
+    let options: any;
+    vi.mocked(medicalReport.matchUnnamedLabels).mockImplementation(((_l: unknown, _c: unknown, o: unknown) => {
+      options = o;
+      return Promise.resolve(null);
+    }) as unknown as typeof medicalReport.matchUnnamedLabels);
+
+    await renderAndParse();
+    await waitFor(() => expect(options).toBeDefined(), { timeout: 5000 });
+    expect(options.labelContexts).toEqual([
+      { label: "未知指标Q", unit: "mmol/L", reportCategory: "血液生化" },
+    ]);
+  });
+
+  it("cluster 内 unit 冲突时省略 unit", async () => {
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", reportCategory: "血液生化", pageIndex: 0 },
+      { rawLabel: "未知指标Q", value: 1.5, unit: "mg/dL", reportCategory: "血液生化", pageIndex: 0 },
+    ]);
+    let options: any;
+    vi.mocked(medicalReport.matchUnnamedLabels).mockImplementation(((_l: unknown, _c: unknown, o: unknown) => {
+      options = o;
+      return Promise.resolve(null);
+    }) as unknown as typeof medicalReport.matchUnnamedLabels);
+
+    await renderAndParse();
+    await waitFor(() => expect(options).toBeDefined(), { timeout: 5000 });
+    expect(options.labelContexts).toEqual([{ label: "未知指标Q", reportCategory: "血液生化" }]);
+  });
+
+  it("收到 AI 建议本身不调用 onEnsureCategoryItems / onImportRecords", async () => {
+    const onEnsure = vi.fn(() => ({}));
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", reportCategory: "血液生化", pageIndex: 0 },
+    ]);
+    vi.mocked(medicalReport.matchUnnamedLabels).mockResolvedValue([
+      { label: "未知指标Q", catalogId: "cat::item", catalogLabel: "尿素", suggestedCategory: "肾功能" },
+    ]);
+
+    await renderAndParse({ onEnsureCategoryItems: onEnsure });
+    await waitFor(() => expect(screen.getByText(/AI 建议命名为/)).toBeInTheDocument(), { timeout: 5000 });
+
+    expect(onEnsure).not.toHaveBeenCalled();
+    expect(mockImportRecords).not.toHaveBeenCalled();
+  });
+
+  it("只有点击「采用」才把建议写入命名", async () => {
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", reportCategory: "血液生化", pageIndex: 0 },
+    ]);
+    vi.mocked(medicalReport.matchUnnamedLabels).mockResolvedValue([
+      { label: "未知指标Q", catalogId: "cat::item", catalogLabel: "尿素", suggestedCategory: "肾功能" },
+    ]);
+
+    await renderAndParse();
+    await waitFor(() => expect(screen.getByText(/AI 建议命名为/)).toBeInTheDocument(), { timeout: 5000 });
+
+    const input = screen.getByRole("textbox") as HTMLInputElement;
+    expect(input.value).not.toBe("尿素");
+    fireEvent.click(screen.getByText("采用"));
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("尿素"));
+    expect(mockImportRecords).not.toHaveBeenCalled();
+  });
+
+  it("AI 总体失败仍可手动命名", async () => {
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", pageIndex: 0 },
+    ]);
+    vi.mocked(medicalReport.matchUnnamedLabels).mockResolvedValue(null);
+
+    await renderAndParse();
+    const input = await waitFor(() => screen.getByRole("textbox") as HTMLInputElement, { timeout: 5000 });
+    fireEvent.change(input, { target: { value: "我自己命名的指标" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("我自己命名的指标"));
+  });
+
+  it("部分 null 建议不阻塞其余项的手动命名", async () => {
+    setupUnnamed([
+      { rawLabel: "未知指标Q", value: 1.2, unit: "mmol/L", pageIndex: 0 },
+      { rawLabel: "另一个未知Z", value: 2.2, unit: "U/L", pageIndex: 0 },
+    ]);
+    vi.mocked(medicalReport.matchUnnamedLabels).mockResolvedValue([
+      { label: "未知指标Q", catalogId: null, catalogLabel: null, suggestedCategory: null },
+      { label: "另一个未知Z", catalogId: "c::i", catalogLabel: "谷丙转氨酶", suggestedCategory: "肝功能" },
+    ]);
+
+    await renderAndParse();
+    await waitFor(() => expect(screen.getByText(/AI 建议命名为/)).toBeInTheDocument(), { timeout: 5000 });
+    const inputs = screen.getAllByRole("textbox") as HTMLInputElement[];
+    expect(inputs.length).toBeGreaterThanOrEqual(1);
+    fireEvent.change(inputs[0], { target: { value: "手动命名A" } });
+    fireEvent.blur(inputs[0]);
+    expect(mockImportRecords).not.toHaveBeenCalled();
+  });
+});
