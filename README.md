@@ -1,6 +1,6 @@
 # 🏥 PersonalHealthHub
 
-> 个人健康管理平台 — 体检报告 OCR 识别导入、健康数据可视化、云端同步
+> 个人健康管理平台 — 体检报告识别导入（多模态大模型直读）、健康数据可视化、云端同步
 
 [![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
@@ -17,12 +17,15 @@
 - **批量导入** — 支持 Excel/CSV 格式的批量数据导入
 - **数据导出** — 导出为 Excel 格式，支持按分类筛选
 
-### 📄 体检报告 OCR 导入
-- **智能识别** — 自动识别体检报告中的指标数据
+### 📄 体检报告导入
+- **大模型直读** — 报告图片直接提交多模态大模型输出结构化指标 JSON，不做本地 OCR；PDF 先由 PyMuPDF 渲染成页面图片
 - **多格式支持** — 支持 PDF、JPG、PNG 格式
-- **指标匹配** — 自动匹配系统内置的 50+ 指标分类
+- **指标匹配** — 先匹配用户自己维护的指标库，未命中再用内置标准指标词典给出候选建议
 - **置信度评分** — 高/中/低三级置信度，确保数据准确性
 - **未匹配处理** — 未识别指标归入"未命名"区域，用户可自行命名
+- **医生复核** — 对数值量级、单位、串行错位等疑点做二次审查，高置信疑点重读原页确认
+- **参考范围补全** — 报告未携带参考范围的指标补全成人标准范围，常见指标另有静态兜底表
+- **确认导入** — 匹配结果与新建分类均需用户确认后才写入数据
 
 ### 📈 数据可视化
 - **趋势图表** — 多指标趋势对比，支持时间范围筛选
@@ -50,9 +53,9 @@
 | **UI 组件** | Radix UI (shadcn/ui) + TailwindCSS |
 | **图表** | Recharts |
 | **认证** | Supabase Auth |
-| **后端解析** | FastAPI 薄代理 + 多模态大模型（GLM-4V-Flash） |
+| **后端解析** | FastAPI 薄代理 + PyMuPDF 渲染 + 多模态大模型直读（主模型 `deepseek-flash`，备用 `glm-4.6v-flash`） |
 | **云存储** | Google Drive API |
-| **部署** | Vercel（前端 + OCR Serverless 函数同域） |
+| **部署** | Vercel（前端 + 报告解析 Serverless 函数同域） |
 | **测试** | Vitest + Playwright |
 
 ---
@@ -63,7 +66,7 @@
 
 - Node.js ≥ 18
 - pnpm ≥ 8
-- Python 3.11+（可选，用于后端 OCR 服务）
+- Python 3.11+（可选，用于后端报告解析服务）
 
 ### 安装
 
@@ -97,8 +100,8 @@ VITE_GOOGLE_DRIVE_CLIENT_ID=your-client-id
 VITE_GOOGLE_DRIVE_CLIENT_SECRET=your-client-secret
 VITE_GOOGLE_DRIVE_REDIRECT_URI=http://localhost:5173/
 
-# OCR 解析服务（按顺序重试，建议：云端优先 + 本地兜底）
-VITE_REPORT_PARSER_URLS=https://essentialsa-health-data-ocr.onrender.com,http://127.0.0.1:8000
+# 报告解析服务（按顺序重试，建议：云端优先 + 本地兜底）
+VITE_REPORT_PARSER_URLS=https://health-data-mgmt.vercel.app,http://127.0.0.1:8000
 ```
 
 #### 🔑 如何获取密钥
@@ -118,11 +121,15 @@ VITE_REPORT_PARSER_URLS=https://essentialsa-health-data-ocr.onrender.com,http://
 6. 复制 `Client ID` → `VITE_GOOGLE_DRIVE_CLIENT_ID`
 7. 复制 `Client Secret` → `VITE_GOOGLE_DRIVE_CLIENT_SECRET`
 
-**OCR 服务地址配置：**
-1. 生产环境：OCR 薄代理已随 Vercel 同域部署（`/api/parse`），在 Vercel 环境变量设置
-   `VITE_REPORT_PARSER_URLS=https://你的域名` 与 `VISION_LLM_API_KEY`（智谱开放平台免费申请）即可
-2. 仅本机使用：`./start_local.sh` 启动本地后端，配置 `VITE_REPORT_PARSER_URLS=http://127.0.0.1:8000`
+**报告解析服务配置：**
+1. 生产环境：解析薄代理已随 Vercel 同域部署（`/api/parse`），在 Vercel 环境变量设置
+   `VITE_REPORT_PARSER_URLS=https://你的域名` 与 `VISION_LLM_API_KEY`（主模型 `deepseek-flash` 的 key）即可
+2. 仅本机使用：`./start_local.sh` 启动本地后端，配置 `VITE_REPORT_PARSER_URLS=http://127.0.0.1:8000`；未配置 `VISION_LLM_API_KEY` 时后端以 `USE_MOCK` 模式返回固定样例
 3. 推荐配置：`公网地址,本地地址`，云端不可用时自动兜底本地
+4. 备用模型（可选）：`VISION_LLM_FALLBACK_MODEL=glm-4.6v-flash` 与 `VISION_LLM_FALLBACK_API_KEY`（智谱开放平台免费申请）；
+   不单独设置 `VISION_LLM_FALLBACK_API_KEY` 时回落到主模型的 key
+
+服务端模型变量（`VISION_LLM_BASE_URL` / `VISION_LLM_MODEL` / `VISION_LLM_FALLBACK_*`）的完整清单见 `.env.example`。
 
 ### 构建生产版本
 
@@ -136,7 +143,7 @@ pnpm preview
 ## 🏗️ 项目结构
 
 ```
-Health Data Management Site/
+PersonalHealthHub/
 ├── src/
 │   ├── app/
 │   │   ├── components/          # React 组件
@@ -147,17 +154,19 @@ Health Data Management Site/
 │   │   │   ├── RecordChart.tsx                # 趋势图表
 │   │   │   └── ui/                            # shadcn/ui 组件
 │   │   ├── services/
-│   │   │   └── medicalReport.ts               # 报告解析 + 指标匹配
+│   │   │   └── medicalReport.ts               # 调用解析 API + 指标匹配/归一化
 │   │   └── App.tsx                            # 主应用
-│   └── index.css                              # 全局样式
-├── report-parser/                             # 后端 OCR 服务
-│   ├── main.py                                # FastAPI 入口
+│   └── styles/                                # 全局样式
+├── api/
+│   └── report-parser.py                       # Vercel Serverless 入口（复用 FastAPI app）
+├── report-parser/                             # 后端报告解析服务（薄代理）
+│   ├── main.py                                # FastAPI 入口：/api/parse、/api/match-labels、健康检查
 │   ├── parser/
-│   │   ├── paddle_engine.py                   # PaddleOCR 引擎
-│   │   ├── table_extractor.py                 # 表格提取
-│   │   └── date_extractor.py                  # 日期提取
+│   │   ├── vision_engine.py                   # 多模态大模型直读 + PyMuPDF 渲染 + 复核/范围补全
+│   │   └── label_matcher.py                   # 未匹配指标的语义匹配建议
 │   └── tests/
-├── .env                                       # 环境变量
+├── .env.example                               # 环境变量样例
+├── vercel.json                                # 同域路由与函数配置
 ├── vite.config.ts
 ├── package.json
 └── README.md
