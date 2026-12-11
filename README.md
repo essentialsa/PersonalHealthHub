@@ -176,26 +176,39 @@ PersonalHealthHub/
 
 ## 🧪 测试
 
-```bash
-# 运行单元测试
-pnpm test
+前端用 Vitest（jsdom + Testing Library，配置在 `vite.config.ts` 的 `test` 段）；
+后端用 pytest。`package.json` 未定义 `test` 脚本，直接用下面的命令运行。
 
-# 运行 E2E 测试
-node e2e-final.cjs
+```bash
+# 前端单元/组件测试（src/**/*.test.ts(x)）
+npx vitest run
+
+# 后端测试（需先装好后端依赖）
+cd report-parser
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest
 ```
+
+Playwright 仅用于演示录制与截图脚本（`take_screenshots.cjs`、`record_demo.cjs` 等），
+仓库没有 Playwright 测试用例或 E2E 测试配置。
 
 ---
 
 ## 📸 截图
 
-### 登录页面
-![登录](screenshots/demo/01-homepage.png)
+截图不随仓库分发：`screenshots/` 已在 `.gitignore` 中忽略，需要本地生成。
 
-### 报告导入
-![报告导入](screenshots/demo/03-dialog.png)
+```bash
+npm run build && npx vite preview   # 脚本访问 http://localhost:4173
+node take_screenshots.cjs           # 另开一个终端运行
+```
 
-### 数据看板
-![数据看板](screenshots/demo/06-dashboard.png)
+`take_screenshots.cjs` 用 Playwright 注入演示数据，把截图输出到 `screenshots/demo/`
+（`01-homepage.png`、`02-chart.png`、`08-report-import.png` 等）。
+
+> 该脚本目前在第 10 步「添加检验记录」处失败：`getByText('添加检验记录')` 同时匹配到
+> 侧边栏与列表区两个按钮，触发 Playwright strict mode 报错。前 9 张图可正常生成，
+> 后 3 张（`10-add-record.png`、`11-export.png`、`12-full-page.png`）需要修脚本后才能产出。
 
 ---
 
